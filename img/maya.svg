@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Maya">
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9DAFCB"/><stop offset="1" stop-color="#7E93B5"/></linearGradient>
+    <radialGradient id="pele" cx=".45" cy=".42" r=".7"><stop offset="0" stop-color="#DBA982"/><stop offset="1" stop-color="#C38D66"/></radialGradient>
+    <clipPath id="circ"><circle cx="100" cy="100" r="100"/></clipPath>
+  </defs>
+  <g clip-path="url(#circ)">
+    <rect width="200" height="200" fill="url(#fundo)"/>
+    <!-- dois coques cacheados, um de cada lado -->
+    <g fill="#2B1A12">
+      <circle cx="52" cy="66" r="18"/><circle cx="42" cy="56" r="9"/><circle cx="60" cy="50" r="9"/><circle cx="40" cy="74" r="8"/>
+      <circle cx="148" cy="66" r="18"/><circle cx="158" cy="56" r="9"/><circle cx="140" cy="50" r="9"/><circle cx="160" cy="74" r="8"/>
+    </g>
+    <path d="M46 64q5 5 11 2M143 61q6 1 9 6" fill="none" stroke="#4A2E20" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+    <!-- corpinho pequeno com manta andina -->
+    <path d="M90 158h20v12H90z" fill="#BD8862"/>
+    <path d="M44 214c3-26 24-42 56-42s53 16 56 42z" fill="#8E2F25"/>
+    <path d="M52 192h96" stroke="#E3B877" stroke-width="4"/>
+    <path d="M58 199l7-5 7 5 7-5 7 5 7-5 7 5 7-5 7 5 7-5 7 5 7-5 7 5" fill="none" stroke="#F3E6CF" stroke-width="2.2"/>
+    <!-- cabeça grande e redonda de criança pequena -->
+    <path d="M50 112c-2-40 20-64 50-64s52 24 50 64z" fill="#2B1A12"/>
+    <ellipse cx="54" cy="118" rx="7" ry="8" fill="#C38D66"/><ellipse cx="146" cy="118" rx="7" ry="8" fill="#C38D66"/>
+    <ellipse cx="100" cy="114" rx="47" ry="45" fill="url(#pele)"/>
+    <!-- franja curtinha e cacheada -->
+    <path d="M56 104c0-28 20-44 44-44s44 16 44 44c-8-12-18-18-28-20-8 6-18 8-30 4-10 4-20 8-30 16z" fill="#2B1A12"/>
+    <g fill="#2B1A12"><circle cx="66" cy="88" r="7"/><circle cx="134" cy="90" r="7"/><circle cx="114" cy="80" r="6"/><circle cx="86" cy="80" r="5"/></g>
+    <!-- faixa andina fininha -->
+    <path d="M60 80c12-10 26-14 40-14s28 4 40 14" fill="none" stroke="#E3B877" stroke-width="5.5" stroke-linecap="round"/>
+    <path d="M80 74h3v-3h3v3h3M97 70h3v-3h3v3h3M114 72h3v-3h3v3h3" fill="none" stroke="#8E2F25" stroke-width="1.6"/>
+    <!-- sobrancelhas leves e olhos grandes, baixos e afastados -->
+    <path d="M73 108q7-3 13 0M114 108q6-3 13 0" fill="none" stroke="#4A2E20" stroke-width="1.8" stroke-linecap="round"/>
+    <ellipse cx="80" cy="121" rx="9" ry="10" fill="#1F120C"/><ellipse cx="120" cy="121" rx="9" ry="10" fill="#1F120C"/>
+    <circle cx="83.5" cy="117" r="3.4" fill="#fff"/><circle cx="123.5" cy="117" r="3.4" fill="#fff"/>
+    <circle cx="77" cy="125" r="1.4" fill="#fff" opacity=".75"/><circle cx="117" cy="125" r="1.4" fill="#fff" opacity=".75"/>
+    <!-- bochechas fofas e pinturas pequenas -->
+    <ellipse cx="66" cy="138" rx="11" ry="7.5" fill="#F29A88" opacity=".5"/><ellipse cx="134" cy="138" rx="11" ry="7.5" fill="#F29A88" opacity=".5"/>
+    <g stroke="#8E2F25" stroke-width="1.9" stroke-linecap="round"><path d="M61 135h7M61 140h7M129 135h7M129 140h7"/></g>
+    <circle cx="65" cy="129" r="1.6" fill="#E3B877"/><circle cx="135" cy="129" r="1.6" fill="#E3B877"/>
+    <!-- narizinho -->
+    <ellipse cx="100" cy="134" rx="3.2" ry="2.2" fill="#B07752"/>
+    <!-- boquinha sorrindo com dois dentinhos -->
+    <path d="M89 142q11 12 22 0z" fill="#7A2A24"/>
+    <path d="M95 144h4v3h-4zM101 144h4v3h-4z" fill="#fff"/>
+  </g>
+</svg>

@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://comunicaapi.pje.jus.br https://cdn.jsdelivr.net https://www.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; manifest-src 'self'; worker-src 'self'; img-src 'self' data: blob: https://*.supabase.co; style-src 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Painel · Santos Freitas</title>
+<link rel="stylesheet" href="estilo.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14203A">
+<link rel="icon" href="img/icone-192.png">
+<link rel="apple-touch-icon" href="img/icone-192.png">
+<script src="tema.js"></script>
+</head>
+<body>
+
+<!-- ENTRADA ------------------------------------------------------------- -->
+<div class="entrada" id="telaEntrada" hidden>
+  <button class="cfg-b" type="button" data-acao="config" aria-label="Configurações" title="Configurações"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+
+  <form class="cartao" id="fEntrar" data-passo="entrar" hidden>
+    <div class="logo"><span class="marca-sf" role="img" aria-label="Santos Freitas, Advocacia e Consultoria"><img src="img/logo-simbolo.png" alt=""><b class="mc-nome">Santos Freitas</b><small class="mc-sub">Advocacia e Consultoria</small></span></div>
+    <h1>Entrar no painel</h1>
+    <p class="sub">Acesso restrito ao escritório.</p>
+    <label for="eEmail">E-mail</label><input id="eEmail" type="email" autocomplete="username" required>
+    <label for="eSenha">Senha</label><input id="eSenha" type="password" autocomplete="current-password" required>
+    <p class="erro" data-erro></p>
+    <button class="btn pri larga" type="submit">Entrar</button>
+    <p class="nota">Ainda não tem acesso? <button class="link" type="button" data-ir="cadastro">Pedir acesso</button></p>
+  </form>
+
+  <form class="cartao" id="fCadastro" data-passo="cadastro" hidden>
+    <div class="logo"><span class="marca-sf" role="img" aria-label="Santos Freitas, Advocacia e Consultoria"><img src="img/logo-simbolo.png" alt=""><b class="mc-nome">Santos Freitas</b><small class="mc-sub">Advocacia e Consultoria</small></span></div>
+    <h1>Pedir acesso</h1>
+    <p class="sub">O acesso só é liberado depois da aprovação do administrador.</p>
+    <label for="cNome">Nome completo</label><input id="cNome" type="text" autocomplete="name" required maxlength="120">
+    <label for="cEmail">E-mail</label><input id="cEmail" type="email" autocomplete="email" required>
+    <label for="cSenha">Senha</label><input id="cSenha" type="password" autocomplete="new-password" minlength="10" required aria-describedby="regraSenha">
+    <p class="nota" id="regraSenha">Mínimo de 10 caracteres, com letra maiúscula, letra minúscula, número e caractere especial (ex.: ! @ # $ %).</p>
+    <p class="erro" data-erro></p>
+    <button class="btn pri larga" type="submit">Enviar código para o e-mail</button>
+    <p class="nota">Já tem acesso? <button class="link" type="button" data-ir="entrar">Entrar</button></p>
+  </form>
+
+  <form class="cartao" id="fCodigoEmail" data-passo="codigoEmail" hidden>
+    <div class="logo"><span class="marca-sf" role="img" aria-label="Santos Freitas, Advocacia e Consultoria"><img src="img/logo-simbolo.png" alt=""><b class="mc-nome">Santos Freitas</b><small class="mc-sub">Advocacia e Consultoria</small></span></div>
+    <h1>Confirme o seu e-mail</h1>
+    <p class="sub">Enviamos um código de 6 dígitos para <b id="ceAlvo"></b>.</p>
+    <label for="ceCodigo">Código do e-mail</label>
+    <input id="ceCodigo" class="codigo num" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000">
+    <p class="erro" data-erro></p>
+    <button class="btn pri larga" type="submit">Confirmar</button>
+    <p class="nota">Não chegou? <button class="link" type="button" id="ceReenviar">Reenviar código</button></p>
+  </form>
+
+  <div class="cartao" data-passo="aguardando" hidden>
+    <div class="logo"><span class="marca-sf" role="img" aria-label="Santos Freitas, Advocacia e Consultoria"><img src="img/logo-simbolo.png" alt=""><b class="mc-nome">Santos Freitas</b><small class="mc-sub">Advocacia e Consultoria</small></span></div>
+    <h1>Aguardando aprovação</h1>
+    <p class="sub">E-mail confirmado. O administrador foi avisado do seu pedido. Volte a entrar depois que o acesso for liberado.</p>
+    <p class="nota"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Enquanto isso, nenhum prazo, cliente ou intimação fica visível nesta conta.</p>
+    <button class="btn sec larga" type="button" data-acao="sair">Sair</button>
+  </div>
+
+  <form class="cartao" id="fMfaNovo" data-passo="mfaNovo" hidden>
+    <div class="logo"><span class="marca-sf" role="img" aria-label="Santos Freitas, Advocacia e Consultoria"><img src="img/logo-simbolo.png" alt=""><b class="mc-nome">Santos Freitas</b><small class="mc-sub">Advocacia e Consultoria</small></span></div>
+    <h1>Proteja a sua conta</h1>
+    <p class="sub">Leia este código no aplicativo autenticador do celular (Google Authenticator ou Microsoft Authenticator). Ele passa a pedir um código de 6 dígitos em todo acesso.</p>
+    <div class="qr"><img id="mfaQr" alt="Código QR para o aplicativo autenticador"></div>
+    <p class="segredo">Sem câmera? Digite esta chave no aplicativo: <span id="mfaSegredo"></span></p>
+    <label for="mnCodigo">Código de 6 dígitos do aplicativo</label>
+    <input id="mnCodigo" class="codigo num" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000">
+    <p class="erro" data-erro></p>
+    <button class="btn pri larga" type="submit">Ativar e entrar</button>
+  </form>
+
+  <form class="cartao" id="fMfa" data-passo="mfa" hidden>
+    <div class="logo"><span class="marca-sf" role="img" aria-label="Santos Freitas, Advocacia e Consultoria"><img src="img/logo-simbolo.png" alt=""><b class="mc-nome">Santos Freitas</b><small class="mc-sub">Advocacia e Consultoria</small></span></div>
+    <h1>Código do celular</h1>
+    <p class="sub">Abra o aplicativo autenticador e digite o código de 6 dígitos do painel.</p>
+    <label for="mCodigo">Código</label>
+    <input id="mCodigo" class="codigo num" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000">
+    <p class="erro" data-erro></p>
+    <button class="btn pri larga" type="submit">Entrar</button>
+    <p class="nota"><button class="link" type="button" data-acao="sair">Sair</button></p>
+  </form>
+</div>
+
+<!-- PAINEL --------------------------------------------------------------- -->
+<div id="telaPainel" class="app" hidden>
+  <aside class="lateral" id="lateral">
+    <div class="lat-logo"><span class="marca-sf" role="img" aria-label="Santos Freitas, Advocacia e Consultoria"><img src="img/logo-simbolo.png" alt=""><b class="mc-nome">Santos Freitas</b><small class="mc-sub">Advocacia e Consultoria</small></span></div>
+    <nav aria-label="Seções">
+      <button type="button" data-aba="geral" aria-current="page"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Painel geral</span></button>
+      <button type="button" data-aba="agenda"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M8 14h2M14 14h2M8 17h2"/></svg><span>Agenda</span></button>
+      <button type="button" data-aba="prazos"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span>Prazos</span><span class="badge" id="bPrazos" hidden></span></button>
+      <button type="button" data-aba="intimacoes"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/></svg><span>Intimações</span><span class="badge" id="bIntim" hidden></span></button>
+      <button type="button" data-aba="tarefas"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/></svg><span>Tarefas</span><span class="badge" id="bTar" hidden></span></button>
+      <button type="button" data-aba="audiencias"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v10M8 13h8M6 21h12M9 17h6"/></svg><span>Audiências</span></button>
+      <button type="button" data-aba="clientes"><svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-3-1.8-5.3-4.5-5.9"/></svg><span>Clientes</span></button>
+      <button type="button" data-aba="concluidas"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Concluídas</span></button>
+      <button type="button" data-aba="financeiro" id="abaFin" hidden><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg><span>Financeiro</span></button>
+      <button type="button" data-aba="lixeira" id="abaLixo" hidden><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><span>Lixeira</span><span class="badge" id="bLixo" hidden></span></button>
+      <button type="button" data-aba="usuarios" id="abaUsuarios" hidden><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Usuários</span><span class="badge" id="bUsu" hidden></span></button>
+    </nav>
+    <div class="lat-pe">
+      <button class="lat-item" type="button" data-acao="config"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Configurações</span></button>
+      <div class="lat-eu"><div class="av" id="euAv"></div><div><b id="euNome"></b><small id="euPapel"></small></div></div>
+      <button class="lat-item" type="button" data-acao="sair"><svg class="i" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg><span>Sair</span></button>
+    </div>
+  </aside>
+  <div class="conteudo">
+  <header class="barra-mov"><button class="btn sec peq" type="button" id="abreMenu" aria-controls="lateral" aria-expanded="false">Menu</button><img src="img/logo-completo.png" alt="Santos Freitas, Advocacia e Consultoria"></header>
+
+  <main>
+    <section data-sec="geral">
+      <div class="cab">
+        <div><h2 id="geralOla"></h2><p class="sub" id="geralData"></p></div>
+        <div class="dir"><input type="search" id="buscaGeral" placeholder="Buscar em tudo: cliente, processo, prazo, intimação" aria-label="Busca geral">
+          <select id="buscaPeriodo" aria-label="Período"><option value="0">Qualquer data</option><option value="7">7 dias</option><option value="30">30 dias</option><option value="90">90 dias</option></select></div>
+      </div>
+      <div class="filtros" id="filtrosBusca"></div>
+      <div id="resultadosBusca" hidden></div>
+      <div id="geralCorpo">
+        <div class="kpis" id="kpis"></div>
+        <div class="geral-grade">
+          <div class="quadro"><div class="q-cab"><h3>Agenda · 14 dias</h3><small id="agendaFonte"></small><span class="qtd-sel" data-qtd="ag"></span></div><div id="agendaGeral"></div></div>
+          <div class="quadro"><div class="q-cab"><h3>Prioridades</h3><small>prazos em aberto, mais urgentes primeiro</small><span class="qtd-sel" data-qtd="pri"></span></div><div id="prioridade"></div></div>
+        </div>
+        <div class="quadro prod"><div class="q-cab"><h3>Produtividade</h3><small>prazos cumpridos por semana</small></div>
+          <div class="prod-grade"><div class="prod-num"><b class="num" id="prodTotal">0</b><span>cumpridos nos últimos 30 dias</span><small id="prodTaxa"></small></div>
+          <div class="prod-barras" id="prodBarras" role="img" aria-label="Prazos cumpridos por semana nas últimas 8 semanas"></div></div></div>
+      </div>
+    </section>
+
+    <section data-sec="agenda" hidden>
+      <div class="cab">
+        <div><h2>Agenda</h2><p class="sub" id="agStatus"></p></div>
+        <div class="dir"><button class="btn sec" type="button" id="agAtualizar" hidden>Atualizar</button><button class="btn pri" type="button" id="agConectar">Conectar Google Agenda</button></div>
+      </div>
+      <p class="aviso-topo" id="agMsg" hidden></p>
+      <div class="quadro"><div class="q-cab"><h3>Próximos 30 dias</h3><small>prazos, audiências e tarefas do painel e compromissos do Google Agenda</small><span class="qtd-sel" data-qtd="agenda"></span></div><div id="agLista"></div></div>
+    </section>
+
+    <section data-sec="prazos" hidden>
+      <div class="cab">
+        <div><h2>Prazos</h2><p class="sub">Contagem sugerida pelo painel; a data final é sempre conferida por quem lança.</p></div>
+        <div class="dir"><button class="btn pri" type="button" id="novoPrazo">Novo prazo</button></div>
+      </div>
+      <div class="filtros" id="filtrosPrazos"></div>
+      <div class="lista" id="listaPrazos"></div>
+    </section>
+
+    <section data-sec="intimacoes" hidden>
+      <div class="cab">
+        <div><h2>Intimações</h2><p class="sub" id="djenInfo">Publicações do DJEN para a OAB 77.567/BA.</p></div>
+        <div class="dir"><button class="btn pri" type="button" id="buscarDjen">Buscar publicações</button></div>
+      </div>
+      <p class="aviso-topo" id="djenMsg" hidden></p>
+      <div class="filtros" id="filtrosIntim"></div>
+      <div class="lista" id="listaIntim"></div>
+    </section>
+
+    <section data-sec="audiencias" hidden>
+      <div class="cab">
+        <div><h2>Audiências</h2></div>
+        <div class="dir"><button class="btn pri" type="button" id="novaAud">Nova audiência</button></div>
+      </div>
+      <div class="lista" id="listaAud"></div>
+    </section>
+
+    <section data-sec="usuarios" hidden>
+      <div class="cab"><div><h2>Usuários</h2><p class="sub">Só o administrador vê esta tela.</p></div></div>
+      <div class="bloco"><h3>Pedidos de acesso</h3><div class="lista" id="listaPend"></div></div>
+      <div class="bloco"><h3>Com acesso</h3><div class="lista" id="listaMembros"></div></div>
+    </section>
+    <section data-sec="tarefas" hidden>
+      <div class="cab">
+        <div><h2>Tarefas</h2><p class="sub">Arraste entre as colunas ou use as setas. Tarefas podem ser ligadas a cliente e processo.</p></div>
+        <div class="dir"><input type="search" id="tarBusca" placeholder="Buscar tarefa, cliente ou processo" aria-label="Buscar tarefas"><button class="btn pri" type="button" id="novaTar">Nova tarefa</button></div>
+      </div>
+      <div class="filtros" id="filtrosTar"></div>
+      <div class="quadro-tar" id="quadroTar"></div>
+    </section>
+
+    <section data-sec="financeiro" hidden>
+      <div class="cab">
+        <div><h2>Financeiro</h2><p class="sub">Só o administrador vê esta tela.</p></div>
+        <div class="dir"><input type="search" id="finBusca" placeholder="Buscar categoria, cliente, descrição" aria-label="Buscar lançamentos"><button class="btn pri" type="button" id="novoLanc">Novo lançamento</button></div>
+      </div>
+      <div class="kpis" id="finKpis"></div>
+      <div class="quadro fin-q"><div class="q-cab"><h3>Recebido e despesas pagas</h3><small>últimos 6 meses</small>
+        <span class="legenda"><i class="lg rec"></i>Recebido <i class="lg des"></i>Despesas</span>
+        <button class="link" type="button" id="finVerTabela">Ver em tabela</button></div>
+        <div class="fin-graf" id="finGraf" role="img" aria-label="Recebido e despesas pagas por mês"></div>
+        <div class="fin-tabela" id="finTabela" hidden></div></div>
+      <div class="filtros" id="finFiltros"></div>
+      <p class="sub" id="finResumo"></p>
+      <div class="lista" id="finLista"></div>
+    </section>
+
+    <section data-sec="concluidas" hidden>
+      <div class="cab">
+        <div><h2>Concluídas</h2><p class="sub" id="concInfo">Tudo o que foi resolvido, do mais recente para o mais antigo.</p></div>
+        <div class="dir"><input type="search" id="concBusca" placeholder="Buscar cliente, processo ou assunto" aria-label="Buscar concluídas">
+          <select id="concPer" aria-label="Período"><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="0">Tudo</option></select></div>
+      </div>
+      <div class="filtros" id="filtrosConc"></div>
+      <div class="lista" id="listaConc"></div>
+    </section>
+
+    <section data-sec="lixeira" hidden>
+      <div class="cab"><div><h2>Lixeira</h2><p class="sub">Itens apagados ficam aqui por 30 dias e depois são excluídos de vez. Só o administrador vê esta tela.</p></div></div>
+      <div id="listaLixo"></div>
+    </section>
+
+    <section data-sec="clientes" hidden>
+      <div class="cab">
+        <div><h2>Clientes</h2><p class="sub" id="cliInfo"></p></div>
+        <div class="dir"><input type="search" id="cliBusca" placeholder="Buscar nome, processo, parte contrária, área" aria-label="Buscar clientes"><button class="btn pri" type="button" id="novoCli">Novo cliente</button></div>
+      </div>
+      <div class="filtros" id="filtrosCli"></div>
+      <div id="listaCli"></div>
+    </section>
+  </main>
+  </div>
+  <button class="maya-b" id="mayaBotao" type="button" aria-controls="mayaJanela" aria-expanded="false" title="Falar com a Maya"><img src="img/maya.svg" alt="Maya, assistente do painel"></button>
+  <section class="maya-j" id="mayaJanela" hidden aria-label="Maya, assistente do painel">
+    <header class="maya-cab"><img src="img/maya.svg" alt=""><div><b>Maya</b><small>assistente do painel · responde com os dados daqui</small></div><button class="link" type="button" id="mayaFechar" aria-label="Fechar a Maya">Fechar</button></header>
+    <div class="maya-corpo" id="mayaCorpo" aria-live="polite"></div>
+    <div class="maya-sug" id="mayaSug"></div>
+    <form class="maya-form" id="mayaForm"><input id="mayaTexto" type="text" autocomplete="off" placeholder="Pergunte à Maya..." aria-label="Pergunta para a Maya" maxlength="200"><button class="btn pri" type="submit">Enviar</button></form>
+  </section>
+</div>
+
+<!-- DIÁLOGOS ------------------------------------------------------------- -->
+<dialog id="dPrazo">
+  <form method="dialog" id="fPrazo">
+    <h2 id="dPrazoTit">Novo prazo</h2>
+    <div class="grade">
+      <div><label for="pCliente">Cliente</label><input id="pCliente" type="text" required maxlength="120"></div>
+      <div><label for="pProcesso">Processo</label><input id="pProcesso" type="text" maxlength="40" placeholder="0000000-00.0000.0.00.0000"></div>
+      <div class="inteira"><label for="pAto">Ato</label><input id="pAto" type="text" required maxlength="160" placeholder="Ex.: contrarrazões ao recurso inominado"></div>
+      <div class="inteira"><label for="pJuizo">Juízo</label><input id="pJuizo" type="text" maxlength="160"></div>
+      <div><label for="pInicio">Disponibilização no DJEN</label><input id="pInicio" type="date"></div>
+      <div><label for="pDias">Dias de prazo</label><input id="pDias" type="number" min="1" max="365"></div>
+      <div><label for="pContagem">Contagem</label>
+        <select id="pContagem"><option value="úteis">Dias úteis</option><option value="corridos">Dias corridos</option><option value="data fixa">Data fixa</option></select></div>
+      <div><label for="pComarca">Comarca</label>
+        <select id="pComarca"><option>Salvador</option><option>Lauro de Freitas</option><option value="">Outra (conferir feriados)</option></select></div>
+      <div class="inteira"><label><input type="checkbox" id="pSuspensao" checked> Aplicar a suspensão de 20/12 a 20/01 (CPC, art. 220)</label></div>
+      <div class="inteira sugestao" id="pSugestao">Preencha a disponibilização e os dias para ver a sugestão.</div>
+      <div><label for="pVenc">Vencimento (conferido)</label><input id="pVenc" type="date" required></div>
+      <div class="inteira"><label for="pObs">Observação</label><textarea id="pObs" maxlength="1000"></textarea></div>
+      <div class="inteira gopt"><label><input type="checkbox" id="pGoogle" checked> Também gravar no Google Agenda (com lembretes 3 dias e 1 dia antes)</label></div>
+    </div>
+    <p class="erro" data-erro></p>
+    <div class="rodape"><button class="btn sec" type="button" data-fechar>Cancelar</button><button class="btn pri" type="submit" value="ok">Salvar</button></div>
+  </form>
+</dialog>
+
+<dialog id="dAud">
+  <form method="dialog" id="fAud">
+    <h2>Nova audiência</h2>
+    <div class="grade">
+      <div><label for="aCliente">Cliente</label><input id="aCliente" type="text" required maxlength="120"></div>
+      <div><label for="aProcesso">Processo</label><input id="aProcesso" type="text" maxlength="40"></div>
+      <div><label for="aQuando">Data e hora</label><input id="aQuando" type="datetime-local" required></div>
+      <div><label for="aTipo">Tipo</label><input id="aTipo" type="text" required maxlength="80" placeholder="Conciliação, instrução..."></div>
+      <div><label for="aFormato">Formato</label>
+        <select id="aFormato"><option>presencial</option><option>telepresencial</option><option>mista</option></select></div>
+      <div><label for="aJuizo">Juízo</label><input id="aJuizo" type="text" maxlength="160"></div>
+      <div class="inteira"><label for="aLink">Link da sala (se houver)</label><input id="aLink" type="text" maxlength="500"></div>
+      <div class="inteira"><label for="aObs">Observação</label><textarea id="aObs" maxlength="1000"></textarea></div>
+      <div class="inteira gopt"><label><input type="checkbox" id="aGoogle" checked> Também gravar no Google Agenda (lembretes 7 dias, 1 dia e 1 hora antes)</label></div>
+    </div>
+    <p class="erro" data-erro></p>
+    <div class="rodape"><button class="btn sec" type="button" data-fechar>Cancelar</button><button class="btn pri" type="submit" value="ok">Salvar</button></div>
+  </form>
+</dialog>
+
+<dialog id="dCli">
+  <form method="dialog" id="fCli">
+    <h2 id="dCliTit">Novo cliente</h2>
+    <div class="grade">
+      <div><label for="kNome">Nome (como é chamado)</label><input id="kNome" type="text" required maxlength="120"></div>
+      <div><label for="kCompleto">Nome completo</label><input id="kCompleto" type="text" maxlength="160"></div>
+      <div><label for="kTel">Telefone</label><input id="kTel" type="text" maxlength="40"></div>
+      <div><label for="kEmail">E-mail</label><input id="kEmail" type="email" maxlength="120"></div>
+      <div><label for="kAreas">Áreas (separadas por vírgula)</label><input id="kAreas" type="text" maxlength="200"></div>
+      <div><label for="kSit">Situação</label><select id="kSit"><option>Ativo</option><option>Acompanhamento</option><option>Triagem</option><option>Pré-processual</option><option>Não contratado</option><option>Encerrado</option></select></div>
+      <div class="inteira"><label for="kResumo">Resumo do caso</label><textarea id="kResumo" maxlength="600"></textarea></div>
+    </div>
+    <p class="nota">Sem CPF, RG, endereço ou dados de saúde: esses ficam na pasta do cliente.</p>
+    <p class="erro" data-erro></p>
+    <div class="rodape"><button class="btn sec" type="button" data-fechar>Cancelar</button><button class="btn pri" type="submit">Salvar</button></div>
+  </form>
+</dialog>
+
+<dialog id="dProc">
+  <form method="dialog" id="fProc">
+    <h2 id="dProcTit">Novo processo</h2>
+    <div class="grade">
+      <div><label for="qNum">Número</label><input id="qNum" type="text" required maxlength="40" placeholder="0000000-00.0000.0.00.0000"></div>
+      <div><label for="qSit">Situação</label><select id="qSit"><option>Em andamento</option><option>Suspenso</option><option>Arquivado</option><option>Encerrado</option></select></div>
+      <div class="inteira"><label for="qNat">Natureza / ação</label><input id="qNat" type="text" maxlength="200"></div>
+      <div class="inteira"><label for="qJuizo">Juízo</label><input id="qJuizo" type="text" maxlength="200"></div>
+      <div class="inteira"><label for="qParte">Parte contrária</label><input id="qParte" type="text" maxlength="200"></div>
+      <div class="inteira"><label for="qCtx">Contexto curto</label><textarea id="qCtx" maxlength="600"></textarea></div>
+    </div>
+    <p class="erro" data-erro></p>
+    <div class="rodape"><button class="btn sec" type="button" data-fechar>Cancelar</button><button class="btn pri" type="submit">Salvar</button></div>
+  </form>
+</dialog>
+
+<dialog id="dCfg" class="cfg-d">
+  <form method="dialog">
+    <div class="cfg-topo"><h2>Configurações</h2><button class="link" type="submit" aria-label="Fechar">Fechar</button></div>
+    <div class="abas-cfg" role="tablist">
+      <button type="button" role="tab" data-cfga="aparencia" aria-selected="true">Aparência</button>
+      <button type="button" role="tab" data-cfga="ajuda" aria-selected="false">Ajuda</button>
+    </div>
+    <div data-cfgp="aparencia">
+      <fieldset class="seg"><legend>Tema</legend>
+        <label><input type="radio" name="tema" value=""> Claro</label>
+        <label><input type="radio" name="tema" value="escuro"> Escuro</label>
+      </fieldset>
+    </div>
+    <div data-cfgp="ajuda" hidden>
+      <h3 class="aj-t">Como usar o painel</h3>
+      <ol class="passos">
+        <li><b>Painel geral</b>: visão do dia. Métricas no alto (clique para abrir a lista), agenda dos próximos 14 dias, prioridades e produtividade. A busca do topo procura em tudo.</li>
+        <li><b>Prazos</b>: filtros Vencidos, Hoje, Até sexta. "Cumprido" tira da lista; "Agenda" cria o lembrete no Google Agenda.</li>
+        <li><b>Intimações</b>: "Buscar publicações" traz o DJEN. Analise cada uma e lance o prazo.</li>
+        <li><b>Tarefas</b>: quadro A fazer, Fazendo, Feito.</li>
+        <li><b>Audiências</b>: data, hora, formato e link da sala.</li>
+        <li><b>Clientes</b>: cartão por cliente com processos, prazos, audiências, tarefas e lançamentos.</li>
+        <li><b>Financeiro</b> e <b>Usuários</b>: só para o administrador.</li>
+      </ol>
+      <h3 class="aj-t">Perguntas frequentes</h3>
+      <details class="faq"><summary>Como entro no painel?</summary><p>Use o seu e-mail, a senha e o código de 6 dígitos do aplicativo autenticador (Google Authenticator ou Microsoft Authenticator). Os três são exigidos em todo acesso.</p></details><details class="faq"><summary>Perdi o celular ou troquei de aparelho. E agora?</summary><p>Peça ao administrador pelo Suporte. Ele remove o autenticador antigo e, no próximo acesso, o painel mostra um QR novo para cadastrar no celular atual.</p></details><details class="faq"><summary>Como lanço um prazo?</summary><p>Em Prazos, clique em "Novo prazo". Informe a data de disponibilização no DJEN e a quantidade de dias: o painel sugere o vencimento contando dias úteis, feriados de Salvador e Lauro de Freitas e a suspensão de 20/12 a 20/01. Confira a data antes de salvar.</p></details><details class="faq"><summary>A data sugerida pode estar errada?</summary><p>Pode. Feriado municipal de outra comarca, portaria de suspensão ou regra especial (réu preso, Maria da Penha) não entram sozinhos. A sugestão é ponto de partida; o vencimento gravado é o que você conferiu.</p></details><details class="faq"><summary>Como chegam as intimações?</summary><p>Em Intimações, clique em "Buscar publicações". O painel consulta o DJEN da OAB 77.567/BA desde a última busca e lista as novas como "a analisar". Use "Lançar prazo" para criar o prazo já preenchido ou "Sem providência" para arquivar.</p></details><details class="faq"><summary>Como organizo os clientes com vários processos?</summary><p>Em Clientes, cada cartão reúne todos os processos do cliente, com os prazos e audiências ligados a cada um. Use o filtro "Com vários processos" ou "Organizar por área". A busca acha por nome, número (mesmo parcial), parte contrária ou área.</p></details><details class="faq"><summary>Como funcionam as tarefas?</summary><p>Em Tarefas, crie a tarefa e ligue a um cliente e processo, se quiser. Arraste o cartão entre "A fazer", "Fazendo" e "Feito", ou use as setas ‹ ›. Tarefas com data aparecem na agenda do Painel geral.</p></details><details class="faq"><summary>Quem é a Maya?</summary><p>A assistente do painel, no canto inferior direito. Ela responde com os dados daqui (prazos, audiências, intimações, tarefas, clientes, processos e, para o administrador, o financeiro) e nada é enviado para fora. Exemplos: "resumo do dia", "o que vence amanhã?", "processos do cliente Maria", "processo 8005226", "tarefas atrasadas".</p></details><details class="faq"><summary>Como ligo o Google Agenda?</summary><p>Em Agenda, clique em "Conectar Google Agenda" e entre com a sua conta Google. O painel passa a mostrar os seus compromissos e grava neles as audiências e os prazos novos lançados aqui (a opção fica marcada no formulário). A conexão vale enquanto o navegador estiver aberto; para cortar, use "desconectar" ou as permissões da sua conta Google.</p></details><details class="faq"><summary>Onde vejo o que já foi feito?</summary><p>Em Concluídas: prazos cumpridos, tarefas feitas, audiências realizadas, intimações tratadas e (para o administrador) lançamentos pagos, do mais recente para o mais antigo. Filtre por tipo e período ou busque pelo cliente. Prazo ou tarefa concluído por engano pode ser reaberto ali.</p></details><details class="faq"><summary>Apaguei algo sem querer. E agora?</summary><p>Logo depois de apagar aparece o aviso com "Desfazer". Passado esse momento, o administrador restaura pela Lixeira em até 30 dias.</p></details><details class="faq"><summary>Quem vê o Financeiro?</summary><p>Só o administrador. O banco de dados bloqueia o financeiro para os demais membros, mesmo aprovados.</p></details><details class="faq"><summary>Como lanço honorários parcelados?</summary><p>Em Financeiro, "Novo lançamento": informe o valor total, o vencimento da 1ª parcela e o número de parcelas. O painel cria uma parcela por mês. Marque "Recebido" em cada uma quando entrar o pagamento.</p></details><details class="faq"><summary>Quem pode apagar registros?</summary><p>Só o administrador apaga prazos, audiências, clientes, processos e lançamentos. Os membros criam e editam. Tarefas podem ser apagadas por quem as criou.</p></details><details class="faq"><summary>Como libero o acesso de alguém?</summary><p>A pessoa clica em "Pedir acesso" e confirma o e-mail. O pedido aparece em Usuários, só para o administrador, que aprova ou recusa. Sem aprovação, a pessoa não vê nada.</p></details><details class="faq"><summary>Os dados estão seguros?</summary><p>Ficam no Supabase, em São Paulo, com regras de acesso no próprio banco: sem login e código do celular, nada é entregue. CPF, RG, endereço e dados de saúde não são guardados no painel; ficam na pasta do cliente.</p></details><details class="faq"><summary>Como mudo para o modo escuro?</summary><p>Em Configurações (engrenagem), na aba Aparência, escolha Claro ou Escuro. A escolha fica salva neste aparelho.</p></details>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dTar">
+  <form method="dialog" id="fTar">
+    <h2 id="dTarTit">Nova tarefa</h2>
+    <div class="grade">
+      <div class="inteira"><label for="tTitulo">Tarefa</label><input id="tTitulo" type="text" required maxlength="160"></div>
+      <div><label for="tCli">Cliente</label><select id="tCli"></select></div>
+      <div><label for="tProc">Processo</label><select id="tProc"></select></div>
+      <div><label for="tResp">Responsável</label><select id="tResp"></select></div>
+      <div><label for="tPrazo">Fazer até</label><input id="tPrazo" type="date"></div>
+      <div><label for="tPri">Prioridade</label><select id="tPri"><option>alta</option><option selected>média</option><option>baixa</option></select></div>
+      <div><label for="tSit">Situação</label><select id="tSit"><option value="a fazer">A fazer</option><option value="fazendo">Fazendo</option><option value="feito">Feito</option></select></div>
+      <div class="inteira"><label for="tDesc">Detalhes</label><textarea id="tDesc" maxlength="1000"></textarea></div>
+    </div>
+    <p class="erro" data-erro></p>
+    <div class="rodape"><button class="btn nao" type="button" id="tApagar" hidden style="margin-right:auto">Apagar</button><button class="btn sec" type="button" data-fechar>Cancelar</button><button class="btn pri" type="submit">Salvar</button></div>
+  </form>
+</dialog>
+
+<dialog id="dLanc">
+  <form method="dialog" id="fLanc">
+    <h2 id="dLancTit">Novo lançamento</h2>
+    <div class="grade">
+      <div><label for="lTipo">Tipo</label><select id="lTipo"><option value="receita">Receita</option><option value="despesa">Despesa</option></select></div>
+      <div><label for="lCat">Categoria</label><input id="lCat" type="text" list="catsFin" required maxlength="60"></div>
+      <datalist id="catsFin"><option>Honorários iniciais</option><option>Parcela de honorários</option><option>Honorários de êxito</option><option>Honorários de sucumbência</option><option>Consulta</option><option>Reembolso de custas</option><option>Custas adiantadas</option><option>Despesa do escritório</option><option>Imposto</option><option>Outros</option></datalist>
+      <div class="inteira"><label for="lDesc">Descrição</label><input id="lDesc" type="text" maxlength="200"></div>
+      <div><label for="lCli">Cliente</label><select id="lCli"></select></div>
+      <div><label for="lProc">Processo</label><select id="lProc"></select></div>
+      <div><label for="lValor">Valor total (R$)</label><input id="lValor" type="text" inputmode="decimal" required placeholder="1.500,00"></div>
+      <div><label for="lVenc">Vencimento (1ª parcela)</label><input id="lVenc" type="date" required></div>
+      <div id="lParcBox"><label for="lParc">Parcelas mensais</label><input id="lParc" type="number" min="1" max="60" value="1"></div>
+      <div><label for="lForma">Forma</label><input id="lForma" type="text" list="formasFin" maxlength="40"></div>
+      <datalist id="formasFin"><option>Pix</option><option>Boleto</option><option>Cartão</option><option>Dinheiro</option><option>Transferência</option><option>Alvará judicial</option></datalist>
+      <div class="inteira"><label><input type="checkbox" id="lPago"> Já foi pago/recebido em</label><input id="lPagoEm" type="date"></div>
+      <div class="inteira"><label for="lObs">Observação</label><textarea id="lObs" maxlength="600"></textarea></div>
+    </div>
+    <p class="erro" data-erro></p>
+    <div class="rodape"><button class="btn sec" type="button" data-fechar>Cancelar</button><button class="btn pri" type="submit">Salvar</button></div>
+  </form>
+</dialog>
+
+<dialog id="dConf" class="peq-d">
+  <form method="dialog">
+    <h2 id="cfTit"></h2>
+    <p class="sub" id="cfTxt"></p>
+    <div class="rodape"><button class="btn sec" value="nao" id="cfCancel">Cancelar</button><button class="btn pri" value="sim" id="cfOk"></button></div>
+  </form>
+</dialog>
+<div class="aviso-flut" id="avisoFlut" role="status" hidden><span id="avisoTxt"></span><button class="link" type="button" id="avisoDesfazer">Desfazer</button></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
