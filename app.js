@@ -1,6 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
 import { SUPABASE_URL, SUPABASE_KEY, OAB, GOOGLE_CLIENT_ID, SITE_URL } from './config.js';
-import { calendario, calcular } from './prazos.js';
+import { calendario, calcular, MARCOS } from './prazos.js?v=20261203b';
 
 // o link de recuperação de senha volta com #...type=recovery: guardar antes que o Supabase limpe o endereço
 let recuperando = /type=recovery/.test(location.hash);
@@ -352,7 +352,8 @@ function abrirPrazo(x = null, intim = null, base = null) {
   $('#pDias').value = v.dias || '';
   $('#pContagem').value = v.contagem || 'úteis';
   $('#pComarca').value = comarcaDe($('#pJuizo').value, $('#pProcesso').value) || 'Salvador';
-  $('#pVenc').value = v.vencimento || '';
+  $('#pVenc').value = v.vencimento || ''; $('#pVenc').dataset.manual = v.vencimento ? '1' : '';
+  $('#pMarco').value = v.marco || 'disponibilizacao';
   $('#pObs').value = v.observacao || '';
   $('#pCumpBloco').hidden = !v.cumprido_em;
   $('#pCumpEm').value = v.cumprido_em ? localDT(v.cumprido_em) : ''; $('#pCumpEm').max = localDT(new Date());
@@ -362,20 +363,30 @@ function abrirPrazo(x = null, intim = null, base = null) {
   $('#dPrazo').showModal();
 }
 function sugerir() {
-  const s = $('#pSugestao');
+  const s = $('#pSugestao'), marco = $('#pMarco').value, venc = $('#pVenc');
+  $('#pInicioRot').textContent = (MARCOS[marco] || MARCOS.disponibilizacao).campo;
   if ($('#pContagem').value === 'data fixa') { s.textContent = 'Data fixa: informe o vencimento.'; return; }
   const r = calcular({
-    disponibilizacao: $('#pInicio').value, dias: $('#pDias').value, contagem: $('#pContagem').value,
+    data: $('#pInicio').value, marco, dias: $('#pDias').value, contagem: $('#pContagem').value,
     cal: calendario(est.feriados || {}, $('#pComarca').value), suspensao: $('#pSuspensao').checked,
   });
-  if (!r) { s.textContent = 'Preencha a disponibilização e os dias para ver a sugestão.'; return; }
-  s.innerHTML = `Sugestão: <b class="num">${br(r.vencimento)}</b> · publicação ${br(r.publicacao)}, contagem a partir de ${br(r.inicio)}.` +
-    (r.alertas.length ? `<br>${r.alertas.map(esc).join('<br>')}` : '') +
-    ` <button class="link" type="button" id="usarSug">Usar esta data</button>`;
-  $('#usarSug').onclick = () => ($('#pVenc').value = r.vencimento);
-  if (!$('#pVenc').value) $('#pVenc').value = r.vencimento;
+  if (!r) { s.textContent = 'Preencha a data e os dias de prazo: o vencimento é calculado na hora.'; return; }
+  const jec = /juizado|vsje|\bjec\b|turma recursal/i.test($('#pJuizo').value);
+  if (jec && $('#pContagem').value === 'corridos') r.alertas.unshift('Juizado Especial: os prazos são em dias úteis (Lei 9.099/95, art. 12-A).');
+  const manual = venc.dataset.manual === '1' && venc.value && venc.value !== r.vencimento;
+  if (!manual) { venc.value = r.vencimento; venc.dataset.manual = ''; }
+  s.innerHTML = `<div>Vencimento calculado: <b class="num">${br(r.vencimento)}</b></div>
+    <div class="calc-passos">${r.passos.map(esc).join(' → ')}</div>` +
+    (r.feriados.length ? `<div class="calc-fer">Feriados no período: ${r.feriados.map(esc).join('; ')}</div>` : '') +
+    (r.suspensao ? '<div class="calc-fer">Contagem suspensa entre 20/12 e 20/01 (CPC, art. 220).</div>' : '') +
+    (r.alertas.length ? `<div class="calc-al">${r.alertas.map(esc).join('<br>')}</div>` : '') +
+    (manual ? `<div class="calc-al">Vencimento ajustado à mão para ${br(venc.value)}. <button class="link" type="button" id="usarSug">Voltar ao calculado</button></div>` : '');
+  const u = $('#usarSug'); if (u) u.onclick = () => { venc.value = r.vencimento; venc.dataset.manual = ''; sugerir(); };
 }
-['#pInicio', '#pDias', '#pContagem', '#pComarca', '#pSuspensao'].forEach(s => $(s).addEventListener('input', sugerir));
+// mudou marco, data, dias, contagem, comarca ou suspensão: o vencimento volta a ser o calculado
+['#pMarco', '#pInicio', '#pDias', '#pContagem', '#pComarca', '#pSuspensao', '#pJuizo'].forEach(s => $(s).addEventListener(s === '#pJuizo' ? 'change' : 'input', () => { $('#pVenc').dataset.manual = ''; sugerir(); }));
+$('#pMarco').addEventListener('change', () => { $('#pVenc').dataset.manual = ''; sugerir(); });
+$('#pVenc').addEventListener('input', () => { $('#pVenc').dataset.manual = '1'; sugerir(); });
 function histPrazo() { mostraHist('#pHist', { processo: $('#pProcesso').value, cliente: $('#pCliente').value }, editando ? { tipo: 'prazo', id: editando.id } : {}); }
 ['#pProcesso', '#pCliente'].forEach(s => $(s).addEventListener('change', histPrazo));
 $('#novoPrazo').addEventListener('click', () => abrirPrazo());
@@ -386,7 +397,7 @@ $('#fPrazo').addEventListener('submit', e => {
   ocupado(f.querySelector('[type=submit]'), async () => {
     const reg = {
       cliente: $('#pCliente').value.trim(), processo: $('#pProcesso').value.trim() || null, ato: $('#pAto').value.trim(),
-      juizo: $('#pJuizo').value.trim() || null, inicio: $('#pInicio').value || null, dias: Number($('#pDias').value) || null,
+      juizo: $('#pJuizo').value.trim() || null, inicio: $('#pInicio').value || null, marco: $('#pMarco').value, dias: Number($('#pDias').value) || null,
       contagem: $('#pContagem').value, vencimento: $('#pVenc').value, observacao: $('#pObs').value.trim() || null,
     };
     if (editando?.cumprido_em) { reg.cumprido_em = new Date($('#pCumpEm').value || editando.cumprido_em).toISOString(); reg.cumprimento_comentario = $('#pCumpCom').value.trim() || null; }
@@ -763,7 +774,7 @@ function abreItem(el) {
   if (el.dataset.link) return window.open(el.dataset.link, '_blank', 'noopener');
   const [tipo, id] = el.dataset.abre.split(':'), n = Number(id);
   if (tipo === 'prazo') { const x = est.prazos.find(p => p.id === n); if (x) abrirPrazo(x); }
-  if (tipo === 'tarefa') { const t = est.tarefas.find(p => p.id === n); if (t) abrirTar(t); }
+  if (tipo === 'tarefa') { const t = est.tarefas.find(p => p.id === n); if (t) abrirDetalheTar(t); }
   if (tipo === 'aud') { aba('audiencias'); requestAnimationFrame(() => { const a = document.querySelector(`[data-aud-id="${n}"]`); if (a) { a.scrollIntoView({ block: 'center' }); a.classList.add('destaque'); setTimeout(() => a.classList.remove('destaque'), 2500); } }); }
 }
 ['#agendaGeral', '#agLista', '#prioridade'].forEach(sel => {
@@ -857,7 +868,7 @@ function cartaoTar(t) {
   const c = est.clientes.find(x => x.id === t.cliente_id), p = est.procs.find(x => x.id === t.processo_id);
   const atras = t.situacao !== 'feito' && t.prazo && t.prazo < hojeISO();
   const idx = colunas.findIndex(([s]) => s === t.situacao);
-  return `<article class="tar pri-${t.prioridade === 'média' ? 'media' : t.prioridade}" draggable="true" data-tar="${t.id}">
+  return `<article class="tar pri-${t.prioridade === 'média' ? 'media' : t.prioridade}" draggable="true" data-tar="${t.id}" tabindex="0" title="Clique para ver os detalhes">
     <b>${esc(t.titulo)}</b>
     ${c || p ? `<small>${esc([c?.nome, p?.numero].filter(Boolean).join(' · '))}</small>` : ''}
     <div class="tar-pe">
@@ -889,7 +900,46 @@ $('#quadroTar').addEventListener('click', e => {
   const id = Number(a.dataset.tar), b = e.target.closest('[data-mv],[data-ed]');
   if (b?.dataset.mv) return moverTar(id, b.dataset.mv);
   if (b?.dataset.ed) return abrirTar(est.tarefas.find(x => x.id === id));
+  if (e.target.closest('button, a, [data-copia]')) return;
+  abrirDetalheTar(est.tarefas.find(x => x.id === id));
 });
+$('#quadroTar').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.target.closest('button')) return;
+  const a = e.target.closest('[data-tar]'); if (a) { e.preventDefault(); abrirDetalheTar(est.tarefas.find(x => x.id === Number(a.dataset.tar))); }
+});
+
+// ---------- tarefa: painel detalhado ----------
+let tarDet = null;
+function abrirDetalheTar(t) {
+  if (!t) return; tarDet = t;
+  const c = est.clientes.find(x => x.id === t.cliente_id), p = est.procs.find(x => x.id === t.processo_id), h = hojeISO();
+  const rotSit = { 'a fazer': 'A fazer', fazendo: 'Fazendo', feito: 'Feito' };
+  $('#dtSit').textContent = rotSit[t.situacao] + ' · prioridade ' + t.prioridade;
+  $('#dtSit').className = 'det-sit pri-' + (t.prioridade === 'média' ? 'media' : t.prioridade);
+  $('#dtTit').textContent = t.titulo;
+  const prazoTxt = t.prazo ? br(t.prazo) + (t.situacao !== 'feito' ? (t.prazo < h ? ' · atrasada' : t.prazo === h ? ' · fatal' : '') : '') : 'sem data';
+  const linhas = [
+    ['Cliente', c ? esc(c.nome) : '—'],
+    ['Processo', p ? `<span class="num">${esc(p.numero)}</span>${p.natureza ? ' · ' + esc(p.natureza) : ''}${p.juizo ? '<br><small>' + esc(p.juizo) + '</small>' : ''}` : '—'],
+    ['Responsável', t.responsavel ? esc(nomeDe(t.responsavel) || 'membro da equipe') : 'ninguém'],
+    ['Fazer até', esc(prazoTxt)],
+    ['Criada em', `${t.criado_em ? dataHora(t.criado_em) : '—'}${t.criado_por && nomeDe(t.criado_por) ? ' por ' + esc(nomeDe(t.criado_por)) : ''}`],
+  ];
+  $('#dtGrade').innerHTML = linhas.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  $('#dtDesc').innerHTML = t.descricao ? `<b class="hist-t">Detalhes</b><p>${esc(t.descricao)}</p>` : '';
+  $('#dtDesc').hidden = !t.descricao;
+  $('#dtConc').hidden = t.situacao !== 'feito';
+  $('#dtConc').innerHTML = t.situacao === 'feito' ? `<b class="hist-t">Conclusão</b><p><b>${t.concluida_em ? dataHora(t.concluida_em) : 'data não registrada'}</b>${t.concluida_por_nome ? ' por ' + esc(t.concluida_por_nome) : ''}</p>${t.conclusao_comentario ? `<p>${esc(t.conclusao_comentario)}</p>` : '<p class="nota-in">Sem registro do que foi feito.</p>'}` : '';
+  mostraHist('#dtHist', { processo: p?.numero, cliente: c?.nome }, { tipo: 'tarefa', id: t.id });
+  $('#dtMov').innerHTML = colunas.map(([s, r]) => `<button type="button" data-dmv="${s}" aria-pressed="${s === t.situacao}"${s === t.situacao ? ' disabled' : ''}>${r}</button>`).join('');
+  if (!$('#dTarDet').open) $('#dTarDet').showModal();
+}
+$('#dtMov').addEventListener('click', async e => {
+  const b = e.target.closest('[data-dmv]'); if (!b || !tarDet) return;
+  const t = tarDet; $('#dTarDet').close();
+  await moverTar(t.id, b.dataset.dmv);
+});
+$('#dtEditar').addEventListener('click', () => { const t = tarDet; $('#dTarDet').close(); abrirTar(t); });
 $('#filtrosTar').addEventListener('click', e => { const b = e.target.closest('[data-ft]'); if (b) { est.filtroT = b.dataset.ft; desenhaTarefas(); } });
 $('#tarBusca').addEventListener('input', e => { est.buscaT = e.target.value; desenhaTarefas(); });
 

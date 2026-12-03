@@ -401,3 +401,30 @@ dialog.cfg-d{width:min(620px,94vw);max-height:88vh}
 .tar-sit button[aria-pressed=true]{opacity:1;color:var(--tinta);font-weight:700;cursor:default}
 .tar-sit button[aria-pressed=true]::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--acento);margin-right:5px;vertical-align:1px}
 .tar-sit button[data-mv=feito]:hover:not(:disabled){color:var(--verde)}
+
+/* memória do cálculo do prazo */
+.calc-passos{margin-top:4px;color:var(--tinta-2);line-height:1.45}
+.calc-fer{margin-top:4px;color:var(--tinta-2)}
+.calc-al{margin-top:6px;color:var(--ambar)}
+
+/* tarefa: painel detalhado */
+.tar{cursor:pointer}
+.tar:active{cursor:grabbing}
+.tar:hover{border-color:var(--acento)}
+.tar:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+.det-d{width:min(560px,94vw)}
+.det-sit{font-size:12px;font-weight:600;color:var(--tinta-2);text-transform:uppercase;letter-spacing:.04em}
+.det-sit.pri-alta{color:var(--vermelho)}
+#dtTit{margin:2px 0 0;font-size:19px}
+.det-grade{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:14px 0 6px}
+.det-grade div:nth-child(2){grid-column:1/-1}
+.det-grade dt{font-size:12px;color:var(--tinta-2);font-weight:600}
+.det-grade dd{margin:2px 0 0;font-size:14px}
+.det-grade dd small{color:var(--tinta-2)}
+.det-bloco{margin-top:12px}
+.det-bloco[hidden]{display:none}
+.det-bloco p{margin:4px 0 0;white-space:pre-wrap;font-size:14px}
+.det-conc{border-left:3px solid var(--verde);padding-left:10px}
+.det-pe{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+.det-pe .tar-sit{margin-top:0;font-size:13px}
+.det-pe .tar-sit button{opacity:.8}
