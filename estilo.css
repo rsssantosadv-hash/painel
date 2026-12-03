@@ -470,3 +470,7 @@ dialog.peq-d:has(#cProx:checked){width:min(440px,94vw)}
 /* Barra de rolagem da coluna escondida (03/12/2026); a rolagem continua pela roda do mouse, touchpad ou dedo */
 .lateral{scrollbar-width:none}
 .lateral::-webkit-scrollbar{display:none}
+/* campo com botão ao lado (03/12/2026) */
+.com-botao{display:flex;gap:6px;align-items:stretch}
+.com-botao>select,.com-botao>input{flex:1;min-width:0}
+.com-botao>.btn{flex:none;white-space:nowrap}

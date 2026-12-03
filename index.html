@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://comunicaapi.pje.jus.br https://cdn.jsdelivr.net https://www.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; manifest-src 'self'; worker-src 'self'; img-src 'self' data: blob: https://*.supabase.co; style-src 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Painel · Santos Freitas</title>
-<link rel="stylesheet" href="estilo.css?v=20261203l">
+<link rel="stylesheet" href="estilo.css?v=20261203m">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#14203A">
 <link rel="icon" href="img/icone-192.png">
@@ -340,13 +340,14 @@
   <form method="dialog" id="fProc">
     <h2 id="dProcTit">Novo processo</h2>
     <div class="grade">
-      <div><label for="qNum">Número</label><input id="qNum" type="text" required maxlength="40" placeholder="0000000-00.0000.0.00.0000"></div>
+      <div><label for="qNum">Número</label><div class="com-botao"><input id="qNum" type="text" required maxlength="40" placeholder="0000000-00.0000.0.00.0000"><button class="btn sec peq" type="button" id="qBuscar" title="Preenche com os dados do DJEN e do DataJud">Buscar dados</button></div></div>
       <div><label for="qSit">Situação</label><select id="qSit"><option>Em andamento</option><option>Suspenso</option><option>Arquivado</option><option>Encerrado</option></select></div>
       <div class="inteira"><label for="qNat">Natureza / ação</label><input id="qNat" type="text" maxlength="200"></div>
       <div class="inteira"><label for="qJuizo">Juízo</label><input id="qJuizo" type="text" maxlength="200"></div>
       <div class="inteira"><label for="qParte">Parte contrária</label><input id="qParte" type="text" maxlength="200"></div>
       <div class="inteira"><label for="qCtx">Contexto curto</label><textarea id="qCtx" maxlength="600"></textarea></div>
     </div>
+    <p class="nota" id="qMsg" hidden></p>
     <p class="erro" data-erro></p>
     <div class="rodape"><button class="btn sec" type="button" data-fechar>Cancelar</button><button class="btn pri" type="submit">Salvar</button></div>
   </form>
@@ -398,7 +399,7 @@
     <div class="grade">
       <div class="inteira"><label for="tTitulo">Tarefa</label><input id="tTitulo" type="text" required maxlength="160"></div>
       <div><label for="tCli">Cliente</label><select id="tCli"></select></div>
-      <div><label for="tProc">Processo</label><select id="tProc"></select></div>
+      <div><label for="tProc">Processo</label><div class="com-botao"><select id="tProc"></select><button class="btn sec peq" type="button" id="tNovoProc" title="Cadastrar processo para o cliente escolhido">Cadastrar</button></div></div>
       <div><label for="tResp">Responsável</label><select id="tResp"></select></div>
       <div><label for="tPrazo">Fazer até</label><input id="tPrazo" type="date"></div>
       <div><label for="tPri">Prioridade</label><select id="tPri"><option>alta</option><option selected>média</option><option>baixa</option></select></div>
@@ -489,6 +490,6 @@
 </dialog>
 <div class="aviso-flut" id="avisoFlut" role="status" hidden><span id="avisoTxt"></span><button class="link" type="button" id="avisoDesfazer">Desfazer</button></div>
 
-<script type="module" src="app.js?v=20261203k"></script>
+<script type="module" src="app.js?v=20261203m"></script>
 </body>
 </html>

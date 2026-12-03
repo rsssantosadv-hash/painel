@@ -693,7 +693,7 @@ function abrirCli(c = null) {
   $('#dCli').showModal();
 }
 function abrirProc(cliente, p = null) {
-  procCli = cliente; procEd = p; const f = $('#fProc'); f.reset(); erro(f, '');
+  procCli = cliente; procEd = p; procDaTarefa = false; const f = $('#fProc'); f.reset(); erro(f, ''); $('#qMsg').hidden = true;
   $('#dProcTit').textContent = (p ? 'Editar processo' : 'Novo processo') + ' · ' + cliente.nome;
   if (p) {
     $('#qNum').value = p.numero; $('#qSit').value = p.situacao; $('#qNat').value = p.natureza || '';
@@ -725,6 +725,7 @@ $('#fProc').addEventListener('submit', e => {
     const r = procEd ? await sb.from('processos').update(reg).eq('id', procEd.id) : await sb.from('processos').insert({ ...reg, cliente_id: procCli.id });
     if (r.error) return erro(f, /duplicate|unique/i.test(r.error.message) ? 'Este processo já está cadastrado para o cliente.' : r.error);
     $('#dProc').close(); await carregar();
+    if (procDaTarefa) { procDaTarefa = false; const novo = est.procs.find(x => x.cliente_id === procCli.id && x.numero === reg.numero); $('#tProc').innerHTML = opcoesProcs(procCli.id, novo?.id || null); histTar(); }
   });
 });
 $('#listaCli').addEventListener('click', async e => {
@@ -1699,3 +1700,91 @@ document.addEventListener('click', e => {
   if (!l.classList.contains('aberta') || l.contains(e.target) || e.target.closest('#abreMenu')) return;
   l.classList.remove('aberta'); $('#abreMenu').setAttribute('aria-expanded', 'false');
 });
+
+// cadastro de processo de dentro da tarefa, com busca no DJEN e no DataJud (03/12/2026)
+let procDaTarefa = false;
+$('#tNovoProc').addEventListener('click', () => {
+  const c = est.clientes.find(x => x.id === Number($('#tCli').value));
+  if (!c) return erro($('#fTar'), 'Escolha o cliente antes de cadastrar o processo.');
+  erro($('#fTar'), ''); abrirProc(c); procDaTarefa = true;
+});
+const tituloBr = s => String(s || '').toLowerCase().replace(/(^|[\s(\/-])(\p{L})/gu, (m, a, l) => a + l.toUpperCase()).replace(/\b(De|Da|Do|Das|Dos|E|Em|Na|No)\b/g, w => w.toLowerCase());
+const dataDj = v => { const t = String(v || ''); return /^\d{8}/.test(t) ? t.slice(0, 4) + '-' + t.slice(4, 6) + '-' + t.slice(6, 8) : t.slice(0, 10); };
+async function buscaDjenProc(dig) {
+  const r = await fetch('https://comunicaapi.pje.jus.br/api/v1/comunicacao?' + new URLSearchParams({ numeroProcesso: dig, itensPorPagina: '5', pagina: '1' }), { headers: { accept: 'application/json' } });
+  if (!r.ok) throw new Error(r.status === 429 ? 'DJEN ocupado' : 'DJEN erro ' + r.status);
+  return (await r.json()).items || [];
+}
+// uma tentativa no DataJud: devolve os dados, null (não existe) ou lança erro; erro.definitivo = não adianta repetir
+async function tentaDatajud(dig) {
+  const fim = m => Object.assign(new Error(m), { definitivo: true });
+  const p = await sb.rpc('datajud_pedir', { p_numero: dig });
+  if (p.error) throw /function|schema cache/i.test(p.error.message) ? fim('DataJud ainda não ligado no banco') : /dígitos|tribunal|autorizado/i.test(p.error.message) ? fim(p.error.message) : new Error(p.error.message);
+  for (let i = 0; i < 20; i++) {
+    await new Promise(ok => setTimeout(ok, 1500));
+    const l = await sb.rpc('datajud_ler', { p_id: p.data });
+    if (l.error) throw new Error(l.error.message);
+    if (!l.data?.pronto) continue;
+    if (l.data.status === 200) return l.data.corpo?.hits?.hits?.[0]?._source || null;
+    throw new Error(l.data.status === 429 ? 'sobrecarregado' : (l.data.erro || 'erro ' + l.data.status));
+  }
+  throw new Error('sem resposta');
+}
+// insiste até conseguir (intervalo crescente até 1 min), mesmo depois de salvar; para se o número mudar ou a página fechar
+const djTentando = new Set();
+function datajudAteConseguir(dig, avisa, aplica) {
+  if (djTentando.has(dig)) return; djTentando.add(dig);
+  (async () => {
+    for (let n = 1; ; n++) {
+      try { const f = await tentaDatajud(dig); djTentando.delete(dig); return aplica(f); }
+      catch (err) {
+        if (err.definitivo) { djTentando.delete(dig); return avisa('DataJud: ' + err.message); }
+        const espera = Math.min(60, 5 * 2 ** Math.min(n - 1, 4));
+        avisa(`DataJud: ${err.message}; nova tentativa em ${espera} s (tentativa ${n})`);
+        await new Promise(ok => setTimeout(ok, espera * 1000));
+      }
+    }
+  })();
+}
+async function completaProcSalvo(dig, campos) {
+  const p = est.procs.find(x => soDig(x.numero) === dig); if (!p) return false;
+  const upd = {}; for (const [k, v] of Object.entries(campos)) if (v && !p[k]) upd[k] = v;
+  if (!Object.keys(upd).length) return true;
+  const r = await sb.from('processos').update(upd).eq('id', p.id);
+  if (!r.error) await carregar(); return !r.error;
+}
+$('#qBuscar').addEventListener('click', e => ocupado(e.currentTarget, async () => {
+  const msg = $('#qMsg'), dig = soDig($('#qNum').value);
+  msg.hidden = false;
+  if (dig.length !== 20) { msg.textContent = 'Digite o número completo do processo (20 dígitos).'; return; }
+  const poe = (sel, v) => { if (v && !$(sel).value.trim()) $(sel).value = String(v).slice(0, Number($(sel).maxLength) > 0 ? $(sel).maxLength : 600); };
+  const aberto = () => $('#dProc').open && soDig($('#qNum').value) === dig;
+  let djTxt = 'DJEN: buscando', ddTxt = 'DataJud: buscando';
+  const mostra = () => { if (aberto()) msg.textContent = djTxt + ' · ' + ddTxt + '. Campos já preenchidos não são alterados.'; };
+  mostra();
+  datajudAteConseguir(dig, t => { ddTxt = t; mostra(); }, async fonte => {
+    if (!fonte) { ddTxt = 'DataJud: processo não encontrado'; return mostra(); }
+    const ass = (fonte.assuntos || []).flat().map(a => a?.nome).filter(Boolean);
+    const campos = { natureza: tituloBr(fonte.classe?.nome), juizo: tituloBr(fonte.orgaoJulgador?.nome),
+      contexto: ass.length ? 'Assuntos: ' + ass.join(', ') + (fonte.dataAjuizamento ? '. Ajuizado em ' + br(dataDj(fonte.dataAjuizamento)) + '.' : '') : '' };
+    if (aberto()) { poe('#qNat', campos.natureza); poe('#qJuizo', campos.juizo); poe('#qCtx', campos.contexto); ddTxt = 'DataJud: encontrado'; return mostra(); }
+    if (await completaProcSalvo(dig, campos)) alertaTopo('DataJud respondeu: dados do processo ' + dig + ' completados.');
+  });
+  try {
+    const it = (await buscaDjenProc(dig))[0];
+    if (!it) djTxt = 'DJEN: nenhuma publicação deste número';
+    else if (aberto()) {
+      if (it.numeroprocessocommascara) $('#qNum').value = it.numeroprocessocommascara;
+      poe('#qNat', tituloBr(it.nomeClasse)); poe('#qJuizo', tituloBr(it.nomeOrgao) + (it.siglaTribunal ? ' (' + it.siglaTribunal + ')' : ''));
+      const advs = new Set((it.destinatarioadvogados || []).map(a => sem(a.advogado?.nome || '')).filter(Boolean));
+      const dest = (it.destinatarios || []).filter(d => d.nome && !advs.has(sem(d.nome)));
+      const cliN = [procCli?.nome, procCli?.nome_completo].filter(Boolean).map(sem);
+      const doCli = d => cliN.some(n => { const t = n.split(/\s+/).filter(x => x.length > 2); return t.length && t.every(x => sem(d.nome).includes(x)); });
+      const polo = dest.find(doCli)?.polo;
+      const outros = polo ? dest.filter(d => d.polo !== polo && !doCli(d)) : [];
+      if (outros.length) { poe('#qParte', tituloBr(outros.map(d => d.nome).join('; '))); djTxt = 'DJEN: encontrado'; }
+      else djTxt = 'DJEN: encontrado; partes ' + dest.map(d => tituloBr(d.nome)).join('; ') + ' (confira a parte contrária)';
+    }
+  } catch (err) { djTxt = 'DJEN: ' + err.message; }
+  mostra();
+}));
