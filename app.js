@@ -1,6 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
 import { SUPABASE_URL, SUPABASE_KEY, OAB, GOOGLE_CLIENT_ID, SITE_URL } from './config.js';
-import { calendario, calcular, MARCOS } from './prazos.js?v=20261203b';
+import { calendario, calcular, MARCOS, RAMOS } from './prazos.js?v=20261203c';
 
 // o link de recuperação de senha volta com #...type=recovery: guardar antes que o Supabase limpe o endereço
 let recuperando = /type=recovery/.test(location.hash);
@@ -276,7 +276,7 @@ function desenhaPrazos() {
     const selo = x.cumprido_em ? '<span class="selo f">cumprido</span>' : x.vencimento < hoje ? '<span class="selo v">vencido</span>' : x.vencimento === hoje ? '<span class="selo h">fatal</span>' : '';
     return `<div class="item ${cls}">
       <div class="data num">${br(x.vencimento)}<small>${esc(x.contagem === 'data fixa' ? 'data fixa' : x.dias ? `${x.dias} dias ${x.contagem}` : '')}</small></div>
-      <div><b>${esc(x.ato)}</b><div class="meta"><span>${esc(x.cliente)}</span>${x.processo ? `<span class="num">${esc(x.processo)}</span>` : ''}${x.juizo ? `<span>${esc(x.juizo)}</span>` : ''}${selo}</div>${x.cumprido_em ? `<p class="conc-obs"><b>Cumprido em ${dataHora(x.cumprido_em)}${x.cumprido_por_nome ? ' por ' + esc(x.cumprido_por_nome) : ''}</b>${x.cumprimento_comentario ? '<br>' + esc(x.cumprimento_comentario) : ''}</p>` : ''}</div>
+      <div><b>${esc(x.ato)}</b><div class="meta"><span>${esc(x.cliente)}</span>${x.processo ? `<span class="num">${esc(x.processo)}</span>` : ''}${x.juizo ? `<span>${esc(x.juizo)}</span>` : ''}${x.ref_autos ? `<span>${esc(refTxt(x))}</span>` : ''}${selo}</div>${x.cumprido_em ? `<p class="conc-obs"><b>Cumprido em ${dataHora(x.cumprido_em)}${x.cumprido_por_nome ? ' por ' + esc(x.cumprido_por_nome) : ''}</b>${x.cumprimento_comentario ? '<br>' + esc(x.cumprimento_comentario) : ''}</p>` : ''}</div>
       <div class="acoes">
         ${x.cumprido_em ? `<button class="btn sec peq" data-p="reabrir" data-id="${x.id}">Reabrir</button>` : `<button class="btn ok peq" data-p="cumprir" data-id="${x.id}">Cumprido</button>`}
         <button class="btn sec peq" data-p="editar" data-id="${x.id}">Editar</button>
@@ -359,24 +359,33 @@ function abrirPrazo(x = null, intim = null, base = null) {
   $('#pCumpEm').value = v.cumprido_em ? localDT(v.cumprido_em) : ''; $('#pCumpEm').max = localDT(new Date());
   $('#pCumpCom').value = v.cumprimento_comentario || ''; $('#pCumpPor').textContent = v.cumprido_por_nome || '';
   if (base) { $('#pCliente').value = base.cliente; $('#pProcesso').value = base.processo || ''; $('#pJuizo').value = base.juizo || ''; $('#pComarca').value = comarcaDe(base.juizo || '', base.processo || '') || 'Salvador'; }
+  $('#pRamo').value = v.ramo || ramoDoJuizo($('#pJuizo').value) || 'civel'; $('#pRamo').dataset.manual = v.ramo ? '1' : '';
+  if (!v.contagem) $('#pContagem').value = (RAMOS[$('#pRamo').value] || RAMOS.civel).contagem;
+  $('#pSistema').value = v.sistema || sistemaDoProc($('#pProcesso').value) || '';
+  const achado = !v.ref_autos && intim ? refDoTexto(intim.texto, $('#pSistema').value) : '';
+  $('#pRef').value = v.ref_autos || achado || '';
+  $('#pRefNota').textContent = achado ? 'Identificado no texto da intimação: confira.' : '';
+  rotRef();
   sugerir(); histPrazo();
   $('#dPrazo').showModal();
 }
 function sugerir() {
   const s = $('#pSugestao'), marco = $('#pMarco').value, venc = $('#pVenc');
   $('#pInicioRot').textContent = (MARCOS[marco] || MARCOS.disponibilizacao).campo;
+  const ramo = RAMOS[$('#pRamo').value] || RAMOS.civel, cal = calendario(est.feriados || {}, $('#pComarca').value, ramo.materia);
+  const susp = cal.suspensoes[0];
+  $('#pSuspRot').hidden = !susp;
+  if (susp) { const lei = (susp.nome.match(/\(([^)]*)\)/) || [])[1]; $('#pSuspTxt').textContent = `Aplicar a suspensão de 20/12 a 20/01${lei ? ' (' + lei + ')' : ''}${susp.confirmar ? ', a confirmar' : ''}${ramo.materia === 'penal' ? '. Desmarque se houver réu preso, Lei Maria da Penha ou medida urgente' : ''}`; }
   if ($('#pContagem').value === 'data fixa') { s.textContent = 'Data fixa: informe o vencimento.'; return; }
   const r = calcular({
     data: $('#pInicio').value, marco, dias: $('#pDias').value, contagem: $('#pContagem').value,
-    cal: calendario(est.feriados || {}, $('#pComarca').value), suspensao: $('#pSuspensao').checked,
+    ramo: $('#pRamo').value, cal, suspensao: $('#pSuspensao').checked,
   });
   if (!r) { s.textContent = 'Preencha a data e os dias de prazo: o vencimento é calculado na hora.'; return; }
-  const jec = /juizado|vsje|\bjec\b|turma recursal/i.test($('#pJuizo').value);
-  if (jec && $('#pContagem').value === 'corridos') r.alertas.unshift('Juizado Especial: os prazos são em dias úteis (Lei 9.099/95, art. 12-A).');
   const manual = venc.dataset.manual === '1' && venc.value && venc.value !== r.vencimento;
   if (!manual) { venc.value = r.vencimento; venc.dataset.manual = ''; }
   s.innerHTML = `<div>Vencimento calculado: <b class="num">${br(r.vencimento)}</b></div>
-    <div class="calc-passos">${r.passos.map(esc).join(' → ')}</div>` +
+    <div class="calc-passos">${r.passos.map(esc).join(' → ')}</div><div class="calc-fer">Regra: ${esc(r.base)}.</div>` +
     (r.feriados.length ? `<div class="calc-fer">Feriados no período: ${r.feriados.map(esc).join('; ')}</div>` : '') +
     (r.suspensao ? '<div class="calc-fer">Contagem suspensa entre 20/12 e 20/01 (CPC, art. 220).</div>' : '') +
     (r.alertas.length ? `<div class="calc-al">${r.alertas.map(esc).join('<br>')}</div>` : '') +
@@ -386,6 +395,37 @@ function sugerir() {
 // mudou marco, data, dias, contagem, comarca ou suspensão: o vencimento volta a ser o calculado
 ['#pMarco', '#pInicio', '#pDias', '#pContagem', '#pComarca', '#pSuspensao', '#pJuizo'].forEach(s => $(s).addEventListener(s === '#pJuizo' ? 'change' : 'input', () => { $('#pVenc').dataset.manual = ''; sugerir(); }));
 $('#pMarco').addEventListener('change', () => { $('#pVenc').dataset.manual = ''; sugerir(); });
+// ramo: ajusta a contagem padrão; se ninguém escolheu o ramo, deduz pelo juízo
+// ID (PJe) ou evento (PROJUDI, eproc): sistema deduzido pelo número do processo (CNJ: J.TR)
+function sistemaDoProc(n = '') {
+  const m = String(n).match(/^(\d)\d{6}-?\d{2}\.?\d{4}\.?(\d)\.?(\d{2})/); if (!m) return '';
+  const [, d1, j, tr] = m;
+  if (j === '8' && tr === '05') return d1 === '8' ? 'PJe' : d1 === '0' ? 'PROJUDI' : '';   // TJBA
+  if (j === '8' && tr === '25') return 'eproc';                                           // TJSE
+  if (j === '4' && (tr === '02' || tr === '04')) return 'eproc';                          // TRF2, TRF4
+  if (j === '5' || (j === '4' && tr === '01')) return 'PJe';                              // Justiça do Trabalho, TRF1
+  return '';
+}
+function refDoTexto(t = '', sis = '') {
+  const id = String(t).match(/\bId\.?\s*:?\s*(\d{6,12})\b/i), ev = String(t).match(/\bev(?:ento|\.)\s*(?:n[ºo.]*\s*)?(\d{1,4})\b/i);
+  return sis === 'PJe' ? (id?.[1] || '') : (ev?.[1] || id?.[1] || '');
+}
+function rotRef() { const s = $('#pSistema').value; $('#pRefRot').textContent = s === 'PJe' ? 'ID do documento (PJe)' : s === 'PROJUDI' || s === 'eproc' ? `Evento (${s})` : 'ID ou evento do ato'; }
+function refTxt(x) { return !x.ref_autos ? '' : x.sistema === 'PJe' ? `ID ${x.ref_autos}` : x.sistema === 'PROJUDI' || x.sistema === 'eproc' ? `ev. ${x.ref_autos} (${x.sistema})` : x.ref_autos; }
+$('#pSistema').addEventListener('change', rotRef);
+$('#pProcesso').addEventListener('change', () => { if (!$('#pSistema').value) { $('#pSistema').value = sistemaDoProc($('#pProcesso').value); rotRef(); } });
+function ramoDoJuizo(j = '') {
+  if (/trabalh|\btrt\b|\bvt\b/i.test(j)) return 'trabalhista';
+  if (/jecrim|juizado especial criminal/i.test(j)) return 'jecrim';
+  if (/crim|viol[eê]ncia dom|j[uú]ri|execu[cç][aã]o penal/i.test(j)) return 'penal';
+  if (/inf[aâ]ncia|juventude|\beca\b/i.test(j)) return 'eca';
+  if (/juizado|vsje|\bjec\b|turma recursal/i.test(j)) return 'juizado_civel';
+  if (/detran|jari|cetran|transalvador|administrativ/i.test(j)) return 'administrativo';
+  return '';
+}
+function aplicaRamo() { const r = RAMOS[$('#pRamo').value]; if (r && $('#pContagem').value !== 'data fixa') $('#pContagem').value = r.contagem; $('#pSuspensao').checked = true; $('#pVenc').dataset.manual = ''; sugerir(); }
+$('#pRamo').addEventListener('change', () => { $('#pRamo').dataset.manual = '1'; aplicaRamo(); });
+$('#pJuizo').addEventListener('change', () => { if ($('#pRamo').dataset.manual) return; const r = ramoDoJuizo($('#pJuizo').value); if (r && r !== $('#pRamo').value) { $('#pRamo').value = r; aplicaRamo(); } });
 $('#pVenc').addEventListener('input', () => { $('#pVenc').dataset.manual = '1'; sugerir(); });
 function histPrazo() { mostraHist('#pHist', { processo: $('#pProcesso').value, cliente: $('#pCliente').value }, editando ? { tipo: 'prazo', id: editando.id } : {}); }
 ['#pProcesso', '#pCliente'].forEach(s => $(s).addEventListener('change', histPrazo));
@@ -397,7 +437,7 @@ $('#fPrazo').addEventListener('submit', e => {
   ocupado(f.querySelector('[type=submit]'), async () => {
     const reg = {
       cliente: $('#pCliente').value.trim(), processo: $('#pProcesso').value.trim() || null, ato: $('#pAto').value.trim(),
-      juizo: $('#pJuizo').value.trim() || null, inicio: $('#pInicio').value || null, marco: $('#pMarco').value, dias: Number($('#pDias').value) || null,
+      juizo: $('#pJuizo').value.trim() || null, inicio: $('#pInicio').value || null, marco: $('#pMarco').value, ramo: $('#pRamo').value, sistema: $('#pSistema').value || null, ref_autos: $('#pRef').value.trim() || null, dias: Number($('#pDias').value) || null,
       contagem: $('#pContagem').value, vencimento: $('#pVenc').value, observacao: $('#pObs').value.trim() || null,
     };
     if (editando?.cumprido_em) { reg.cumprido_em = new Date($('#pCumpEm').value || editando.cumprido_em).toISOString(); reg.cumprimento_comentario = $('#pCumpCom').value.trim() || null; }

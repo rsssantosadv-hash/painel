@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://comunicaapi.pje.jus.br https://cdn.jsdelivr.net https://www.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; manifest-src 'self'; worker-src 'self'; img-src 'self' data: blob: https://*.supabase.co; style-src 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Painel · Santos Freitas</title>
-<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="estilo.css?v=20261203d">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#14203A">
 <link rel="icon" href="img/icone-192.png">
@@ -268,6 +268,11 @@
       <div><label for="pProcesso">Processo</label><input id="pProcesso" type="text" maxlength="40" placeholder="0000000-00.0000.0.00.0000"></div>
       <div class="inteira"><label for="pAto">Ato</label><input id="pAto" type="text" required maxlength="160" placeholder="Ex.: contrarrazões ao recurso inominado"></div>
       <div class="inteira"><label for="pJuizo">Juízo</label><input id="pJuizo" type="text" maxlength="160"></div>
+      <div><label for="pSistema">Sistema</label>
+        <select id="pSistema"><option value="">—</option><option value="PJe">PJe</option><option value="PROJUDI">PROJUDI</option><option value="eproc">eproc</option><option value="outro">Outro</option></select></div>
+      <div><label for="pRef" id="pRefRot">ID ou evento do ato</label><input id="pRef" type="text" maxlength="40" placeholder="Ex.: 593720329 ou 42"><small class="nota-in" id="pRefNota"></small></div>
+      <div class="inteira"><label for="pRamo">Ramo do direito</label>
+        <select id="pRamo"><option value="civel">Cível, consumidor e família (CPC)</option><option value="juizado_civel">Juizado Especial Cível e da Fazenda (Lei 9.099)</option><option value="trabalhista">Trabalhista (CLT)</option><option value="penal">Penal e violência doméstica (CPP)</option><option value="jecrim">Juizado Especial Criminal (Lei 9.099 e CPP)</option><option value="eca">Infância e juventude (ECA)</option><option value="administrativo">Administrativo e trânsito (Lei 9.784)</option></select></div>
       <div class="inteira"><label for="pMarco">Marco inicial (como a intimação chegou)</label>
         <select id="pMarco"><option value="disponibilizacao">Disponibilização no DJEN</option><option value="publicacao">Publicação (DJEN ou DJe)</option><option value="leitura">Intimação eletrônica lida no sistema</option><option value="tacita">Intimação eletrônica não lida (10 dias)</option><option value="juntada">Juntada do AR ou do mandado</option><option value="audiencia">Intimação em audiência ou cartório</option><option value="inicio">Outro: já sei o 1º dia da contagem</option></select></div>
       <div><label for="pInicio" id="pInicioRot">Data da disponibilização</label><input id="pInicio" type="date"></div>
@@ -276,7 +281,7 @@
         <select id="pContagem"><option value="úteis">Dias úteis</option><option value="corridos">Dias corridos</option><option value="data fixa">Data fixa</option></select></div>
       <div><label for="pComarca">Comarca</label>
         <select id="pComarca"><option>Salvador</option><option>Lauro de Freitas</option><option value="">Outra (conferir feriados)</option></select></div>
-      <div class="inteira"><label><input type="checkbox" id="pSuspensao" checked> Aplicar a suspensão de 20/12 a 20/01 (CPC, art. 220)</label></div>
+      <div class="inteira"><label id="pSuspRot"><input type="checkbox" id="pSuspensao" checked> <span id="pSuspTxt">Aplicar a suspensão de 20/12 a 20/01 (CPC, art. 220)</span></label></div>
       <div class="inteira sugestao" id="pSugestao">Escolha o marco, a data e os dias: o vencimento é calculado na hora.</div>
       <div><label for="pVenc">Vencimento <span class="nota-in">(calculado; confira e ajuste se preciso)</span></label><input id="pVenc" type="date" required></div>
       <div class="inteira"><label for="pObs">Observação</label><textarea id="pObs" maxlength="1000"></textarea></div>
@@ -468,6 +473,6 @@
 </dialog>
 <div class="aviso-flut" id="avisoFlut" role="status" hidden><span id="avisoTxt"></span><button class="link" type="button" id="avisoDesfazer">Desfazer</button></div>
 
-<script type="module" src="app.js?v=20261203b"></script>
+<script type="module" src="app.js?v=20261203c"></script>
 </body>
 </html>

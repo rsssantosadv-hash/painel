@@ -428,3 +428,10 @@ dialog.cfg-d{width:min(620px,94vw);max-height:88vh}
 .det-pe{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
 .det-pe .tar-sit{margin-top:0;font-size:13px}
 .det-pe .tar-sit button{opacity:.8}
+/* detalhe da tarefa: margem interna (não tem form) */
+dialog.det-d{padding:22px 24px 18px;max-height:88vh;overflow:auto}
+.det-d .cfg-topo{align-items:flex-start;gap:12px}
+.det-d .cfg-topo .link{flex:none}
+.det-d .hist-ctx{margin-top:14px}
+.det-pe{border-top:1px solid var(--linha);padding-top:12px}
+@media (max-width:520px){.det-grade{grid-template-columns:1fr}.det-pe{flex-wrap:wrap}}
