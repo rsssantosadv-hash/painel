@@ -722,6 +722,7 @@ $('#fProc').addEventListener('submit', e => {
       numero: $('#qNum').value.trim(), situacao: $('#qSit').value, natureza: $('#qNat').value.trim() || null,
       juizo: $('#qJuizo').value.trim() || null, parte_contraria: $('#qParte').value.trim() || null, contexto: $('#qCtx').value.trim() || null,
     };
+    if (djOk.has(soDig(reg.numero))) reg.datajud_em = new Date().toISOString();
     const r = procEd ? await sb.from('processos').update(reg).eq('id', procEd.id) : await sb.from('processos').insert({ ...reg, cliente_id: procCli.id });
     if (r.error) return erro(f, /duplicate|unique/i.test(r.error.message) ? 'Este processo já está cadastrado para o cliente.' : r.error);
     $('#dProc').close(); await carregar();
@@ -1749,7 +1750,7 @@ function datajudAteConseguir(dig, avisa, aplica) {
 async function completaProcSalvo(dig, campos) {
   const p = est.procs.find(x => soDig(x.numero) === dig); if (!p) return false;
   const upd = {}; for (const [k, v] of Object.entries(campos)) if (v && !p[k]) upd[k] = v;
-  if (!Object.keys(upd).length) return true;
+  upd.datajud_em = new Date().toISOString();  // conta para o intervalo de 2 h da rotina
   const r = await sb.from('processos').update(upd).eq('id', p.id);
   if (!r.error) await carregar(); return !r.error;
 }
@@ -1763,6 +1764,7 @@ $('#qBuscar').addEventListener('click', e => ocupado(e.currentTarget, async () =
   const mostra = () => { if (aberto()) msg.textContent = djTxt + ' · ' + ddTxt + '. Campos já preenchidos não são alterados.'; };
   mostra();
   datajudAteConseguir(dig, t => { ddTxt = t; mostra(); }, async fonte => {
+    djOk.add(dig);
     if (!fonte) { ddTxt = 'DataJud: processo não encontrado'; return mostra(); }
     const ass = (fonte.assuntos || []).flat().map(a => a?.nome).filter(Boolean);
     const campos = { natureza: tituloBr(fonte.classe?.nome), juizo: tituloBr(fonte.orgaoJulgador?.nome),
@@ -1789,3 +1791,4 @@ $('#qBuscar').addEventListener('click', e => ocupado(e.currentTarget, async () =
   mostra();
 }));
 
+const djOk = new Set();  // números que o DataJud já respondeu nesta sessão (a rotina só volta a eles depois de 2 h)
