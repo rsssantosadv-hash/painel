@@ -461,3 +461,9 @@ dialog.peq-d:has(#cProx:checked){width:min(440px,94vw)}
 /* Configurações: botões da busca (03/12/2026) */
 .cfg-botoes #cfgBotoes{display:flex;flex-wrap:wrap;gap:6px 16px}
 .cfg-botoes label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+/* Janela pequena (03/12/2026): a coluna só rola quando o conteúdo não cabe; a faixa do Menu fica presa no topo */
+.lateral{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+.lateral::-webkit-scrollbar{width:6px}
+.lateral::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:3px}
+.lateral>*{flex-shrink:0}
+@media (max-width:860px){.barra-mov{position:sticky;top:0;z-index:15}}

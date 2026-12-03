@@ -1692,3 +1692,10 @@ function jaNoPainel(e) {
   return est.aud.some(x => x.quando.slice(0, 10) === e.dia && bate(x.processo, x.cliente))
     || est.prazos.some(x => !x.cumprido_em && x.vencimento === e.dia && bate(x.processo, x.cliente));
 }
+
+// menu da janela estreita: toque fora da coluna fecha
+document.addEventListener('click', e => {
+  const l = $('#lateral');
+  if (!l.classList.contains('aberta') || l.contains(e.target) || e.target.closest('#abreMenu')) return;
+  l.classList.remove('aberta'); $('#abreMenu').setAttribute('aria-expanded', 'false');
+});
