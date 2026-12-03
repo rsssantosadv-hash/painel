@@ -25,9 +25,10 @@
     <h1>Entrar no painel</h1>
     <p class="sub">Acesso restrito ao escritório.</p>
     <label for="eEmail">E-mail</label><input id="eEmail" type="email" autocomplete="username" required>
-    <label for="eSenha">Senha</label><input id="eSenha" type="password" autocomplete="current-password" required>
+    <label for="eSenha">Senha</label><div class="campo-senha"><input id="eSenha" type="password" autocomplete="current-password" required><button class="olho" type="button" data-olho aria-label="Mostrar senha" title="Mostrar senha"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
     <p class="erro" data-erro></p>
     <button class="btn pri larga" type="submit">Entrar</button>
+    <p class="nota"><button class="link" type="button" data-ir="esqueci">Esqueci a minha senha</button></p>
     <p class="nota">Ainda não tem acesso? <button class="link" type="button" data-ir="cadastro">Pedir acesso</button></p>
   </form>
 
@@ -37,11 +38,34 @@
     <p class="sub">O acesso só é liberado depois da aprovação do administrador.</p>
     <label for="cNome">Nome completo</label><input id="cNome" type="text" autocomplete="name" required maxlength="120">
     <label for="cEmail">E-mail</label><input id="cEmail" type="email" autocomplete="email" required>
-    <label for="cSenha">Senha</label><input id="cSenha" type="password" autocomplete="new-password" minlength="10" required aria-describedby="regraSenha">
+    <label for="cSenha">Senha</label><div class="campo-senha"><input id="cSenha" type="password" autocomplete="new-password" minlength="10" required aria-describedby="regraSenha"><button class="olho" type="button" data-olho aria-label="Mostrar senha" title="Mostrar senha"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
     <p class="nota" id="regraSenha">Mínimo de 10 caracteres, com letra maiúscula, letra minúscula, número e caractere especial (ex.: ! @ # $ %).</p>
     <p class="erro" data-erro></p>
     <button class="btn pri larga" type="submit">Enviar código para o e-mail</button>
     <p class="nota">Já tem acesso? <button class="link" type="button" data-ir="entrar">Entrar</button></p>
+  </form>
+
+  <form class="cartao" id="fEsqueci" data-passo="esqueci" hidden>
+    <div class="logo"><span class="marca-sf" role="img" aria-label="Santos Freitas, Advocacia e Consultoria"><img src="img/logo-simbolo.png" alt=""><b class="mc-nome">Santos Freitas</b><small class="mc-sub">Advocacia e Consultoria</small></span></div>
+    <h1>Recuperar a senha</h1>
+    <p class="sub">Informe o e-mail cadastrado. Enviaremos um link para criar uma senha nova.</p>
+    <label for="rEmail">E-mail</label><input id="rEmail" type="email" autocomplete="username" required>
+    <p class="erro" data-erro></p>
+    <button class="btn pri larga" type="submit">Enviar link de recuperação</button>
+    <p class="nota"><button class="link" type="button" data-ir="entrar">Voltar para entrar</button></p>
+  </form>
+
+  <form class="cartao" id="fNovaSenha" data-passo="novaSenha" hidden>
+    <div class="logo"><span class="marca-sf" role="img" aria-label="Santos Freitas, Advocacia e Consultoria"><img src="img/logo-simbolo.png" alt=""><b class="mc-nome">Santos Freitas</b><small class="mc-sub">Advocacia e Consultoria</small></span></div>
+    <h1>Criar senha nova</h1>
+    <p class="sub">Escolha a senha nova da sua conta.</p>
+    <label for="nSenha">Senha nova</label><div class="campo-senha"><input id="nSenha" type="password" autocomplete="new-password" minlength="10" required aria-describedby="regraSenhaN"><button class="olho" type="button" data-olho aria-label="Mostrar senha" title="Mostrar senha"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+    <label for="nSenha2">Repita a senha nova</label><div class="campo-senha"><input id="nSenha2" type="password" autocomplete="new-password" minlength="10" required><button class="olho" type="button" data-olho aria-label="Mostrar senha" title="Mostrar senha"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+    <p class="nota" id="regraSenhaN">Mínimo de 10 caracteres, com letra maiúscula, letra minúscula, número e caractere especial (ex.: ! @ # $ %).</p>
+    <div id="nMfa" hidden><label for="nCodigo">Código de 6 dígitos do aplicativo autenticador</label>
+    <input id="nCodigo" class="codigo num" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000"></div>
+    <p class="erro" data-erro></p>
+    <button class="btn pri larga" type="submit">Salvar senha nova</button>
   </form>
 
   <form class="cartao" id="fCodigoEmail" data-passo="codigoEmail" hidden>
@@ -320,6 +344,12 @@
     <div class="abas-cfg" role="tablist">
       <button type="button" role="tab" data-cfga="aparencia" aria-selected="true">Aparência</button>
       <button type="button" role="tab" data-cfga="ajuda" aria-selected="false">Ajuda</button>
+      <button type="button" role="tab" data-cfga="conta" aria-selected="false">Conta</button>
+    </div>
+    <div data-cfgp="conta" hidden>
+      <p class="nota">Conectado como <b id="cfgEmail"></b>.</p>
+      <button class="btn sec larga" type="button" data-acao="sair-site"><svg class="i" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg> Sair do painel</button>
+      <p class="nota">Encerra a sessão neste aparelho e volta para o site do escritório.</p>
     </div>
     <div data-cfgp="aparencia">
       <fieldset class="seg"><legend>Tema</legend>

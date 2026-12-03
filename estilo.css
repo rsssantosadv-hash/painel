@@ -348,3 +348,12 @@ dialog.cfg-d{width:min(620px,94vw);max-height:88vh}
 
 /* concluídas */
 .feito-hist .data{color:var(--verde)}
+
+/* senha com botão de mostrar */
+.campo-senha{position:relative}
+.campo-senha input{width:100%;padding-right:44px}
+.olho{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:0;padding:8px;cursor:pointer;color:var(--tinta-2);display:flex;border-radius:6px}
+.olho:hover,.olho.ativo{color:var(--tinta)}
+.olho.ativo svg{opacity:.55}
+.olho:focus-visible{outline:2px solid var(--acento);outline-offset:1px}
+[data-cfgp=conta] .btn.larga{width:100%;margin-top:14px;padding:12px;display:flex;align-items:center;justify-content:center;gap:8px}

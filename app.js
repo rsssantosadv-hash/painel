@@ -1,7 +1,9 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
-import { SUPABASE_URL, SUPABASE_KEY, OAB, GOOGLE_CLIENT_ID } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY, OAB, GOOGLE_CLIENT_ID, SITE_URL } from './config.js';
 import { calendario, calcular } from './prazos.js';
 
+// o link de recuperação de senha volta com #...type=recovery: guardar antes que o Supabase limpe o endereço
+let recuperando = /type=recovery/.test(location.hash);
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -40,9 +42,19 @@ $$('#dCfg input[name=tema]').forEach(r => r.addEventListener('change', () => {
 }));
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-acao]'); if (!b) return;
-  if (b.dataset.acao === 'config') { aplicaTema(); $('#dCfg').showModal(); }
+  if (b.dataset.acao === 'config') { aplicaTema(); sb.auth.getUser().then(({ data }) => ($('#cfgEmail').textContent = data?.user?.email || '')); $('#dCfg').showModal(); }
   if (b.dataset.acao === 'ajuda') { aplicaTema(); abaCfg('ajuda'); $('#dCfg').showModal(); }
   if (b.dataset.acao === 'sair') sb.auth.signOut().then(() => passo('entrar'));
+  if (b.dataset.acao === 'sair-site') { b.disabled = true; sb.auth.signOut().finally(() => location.replace(SITE_URL)); }
+});
+
+// ---------- mostrar ou esconder a senha ----------
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-olho]'); if (!b) return;
+  const i = b.parentElement.querySelector('input'); const ver = i.type === 'password';
+  i.type = ver ? 'text' : 'password';
+  b.setAttribute('aria-label', ver ? 'Esconder senha' : 'Mostrar senha'); b.title = b.getAttribute('aria-label');
+  b.classList.toggle('ativo', ver); i.focus();
 });
 aplicaTema();
 function abaCfg(n) {
@@ -55,6 +67,8 @@ $$('[data-cfga]').forEach(b => b.addEventListener('click', () => abaCfg(b.datase
 function passo(nome) {
   $('#telaPainel').hidden = true; $('#telaEntrada').hidden = false;
   $$('[data-passo]').forEach(el => { el.hidden = el.dataset.passo !== nome; erro(el, ''); });
+  $$('[data-olho]').forEach(b => { const i = b.parentElement.querySelector('input'); i.type = 'password'; b.classList.remove('ativo'); b.setAttribute('aria-label', 'Mostrar senha'); b.title = 'Mostrar senha'; });
+  if (nome === 'esqueci' && !$('#rEmail').value) $('#rEmail').value = $('#eEmail').value.trim();
   const f = $(`[data-passo="${nome}"] input`); if (f) f.focus();
 }
 $$('[data-ir]').forEach(b => b.addEventListener('click', () => passo(b.dataset.ir)));
@@ -72,6 +86,43 @@ $('#fEntrar').addEventListener('submit', e => {
     if (error) return erro(f, error);
     $('#eSenha').value = '';
     rotear();
+  });
+});
+
+// ---------- esqueci a senha ----------
+$('#fEsqueci').addEventListener('submit', e => {
+  e.preventDefault(); const f = e.currentTarget;
+  ocupado(f.querySelector('[type=submit]'), async () => {
+    erro(f, '');
+    const { error } = await sb.auth.resetPasswordForEmail($('#rEmail').value.trim(), { redirectTo: location.origin + location.pathname });
+    if (error) return erro(f, error);
+    erro(f, 'Se o e-mail estiver cadastrado, o link chega em alguns minutos. Confira também o spam.');
+  });
+});
+async function abrirNovaSenha() {
+  recuperando = true;
+  const { data: lf } = await sb.auth.mfa.listFactors();
+  const temApp = (lf?.totp || []).length > 0;
+  $('#nMfa').hidden = !temApp; $('#nCodigo').required = temApp;
+  passo('novaSenha');
+}
+$('#fNovaSenha').addEventListener('submit', e => {
+  e.preventDefault(); const f = e.currentTarget;
+  ocupado(f.querySelector('[type=submit]'), async () => {
+    erro(f, '');
+    const password = $('#nSenha').value;
+    if (password !== $('#nSenha2').value) return erro(f, 'As duas senhas não são iguais.');
+    if (!(password.length >= 10 && /[a-z]/.test(password) && /[A-Z]/.test(password) && /\d/.test(password) && /[^A-Za-z0-9]/.test(password))) return erro(f, 'weak_password');
+    if (!$('#nMfa').hidden) {
+      const { data: lf } = await sb.auth.mfa.listFactors();
+      const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: lf.totp[0].id, code: $('#nCodigo').value.trim() });
+      if (error) return erro(f, error);
+    }
+    const { error } = await sb.auth.updateUser({ password });
+    if (error) return erro(f, error);
+    recuperando = false; $('#nSenha').value = $('#nSenha2').value = $('#nCodigo').value = '';
+    await sb.auth.signOut(); passo('entrar');
+    erro($('#fEntrar'), 'Senha nova salva. Entre com ela.');
   });
 });
 
@@ -138,6 +189,7 @@ $('#fMfa').addEventListener('submit', e => {
 async function rotear() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return passo('entrar');
+  if (recuperando) return abrirNovaSenha();
   const { data: perfil } = await sb.from('perfis').select('*').eq('id', session.user.id).maybeSingle();
   if (!perfil || !perfil.aprovado) return passo('aguardando');
   est.perfil = perfil;
@@ -1322,7 +1374,10 @@ setInterval(async () => {
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // ---------- início ----------
-sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT') passo('entrar'); });
+sb.auth.onAuthStateChange(ev => {
+  if (ev === 'SIGNED_OUT') passo('entrar');
+  if (ev === 'PASSWORD_RECOVERY') setTimeout(abrirNovaSenha, 0);
+});
 rotear().catch(e => { passo('entrar'); erro($('#fEntrar'), e); });
 
 // compromisso do Google que repete uma audiência ou prazo já lançado no painel (mesmo dia e mesmo processo ou cliente)
