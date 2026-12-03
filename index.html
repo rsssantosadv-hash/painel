@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://comunicaapi.pje.jus.br https://cdn.jsdelivr.net https://www.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; manifest-src 'self'; worker-src 'self'; img-src 'self' data: blob: https://*.supabase.co; style-src 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Painel · Santos Freitas</title>
-<link rel="stylesheet" href="estilo.css?v=20261203e">
+<link rel="stylesheet" href="estilo.css?v=20261203g">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#14203A">
 <link rel="icon" href="img/icone-192.png">
@@ -429,6 +429,18 @@
     <label for="cCom">O que foi feito <span class="nota-in">(opcional, mas ajuda na próxima tarefa)</span></label>
     <textarea id="cCom" maxlength="1000" placeholder="Ex.: contrarrazões protocoladas no PROJUDI, evento 42; aguardar julgamento da Turma."></textarea>
     <div id="cHist" class="hist-ctx"></div>
+    <div class="prox-bloco">
+      <label class="prox-chk"><input type="checkbox" id="cProx"> Criar a próxima tarefa</label>
+      <div id="cProxCampos" hidden>
+        <label for="cProxTit">Próxima tarefa</label><input id="cProxTit" type="text" maxlength="160" placeholder="Ex.: acompanhar o julgamento do recurso">
+        <div class="prox-grade">
+          <div><label for="cProxPrazo">Fazer até</label><input id="cProxPrazo" type="date"></div>
+          <div><label for="cProxPri">Prioridade</label><select id="cProxPri"><option>alta</option><option selected>média</option><option>baixa</option></select></div>
+        </div>
+        <label for="cProxResp">Responsável</label><select id="cProxResp"></select>
+        <p class="nota-in">Fica ligada ao mesmo cliente e processo, com o que foi feito na descrição.</p>
+      </div>
+    </div>
     <p class="nota" id="cNota">Quem criou a tarefa, o responsável e o administrador recebem uma notificação.</p>
     <p class="erro" data-erro></p>
     <div class="rodape"><button class="btn sec" type="button" data-fechar>Cancelar</button><button class="btn pri" type="submit">Concluir</button></div>
@@ -473,6 +485,6 @@
 </dialog>
 <div class="aviso-flut" id="avisoFlut" role="status" hidden><span id="avisoTxt"></span><button class="link" type="button" id="avisoDesfazer">Desfazer</button></div>
 
-<script type="module" src="app.js?v=20261203e"></script>
+<script type="module" src="app.js?v=20261203g"></script>
 </body>
 </html>

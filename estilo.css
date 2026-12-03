@@ -442,3 +442,12 @@ dialog{position:fixed}
 .fechar-x:hover{background:var(--fundo);color:var(--tinta)}
 .fechar-x:focus-visible{outline:2px solid var(--acento);outline-offset:1px}
 dialog:has(.fechar-x) h2{padding-right:34px}
+
+/* concluir: criar a próxima tarefa */
+.prox-bloco{margin-top:12px;border:1px dashed var(--linha);border-radius:8px;padding:10px 12px}
+.prox-chk{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;margin:0}
+.prox-chk input{width:auto;margin:0}
+#cProxCampos{margin-top:8px}
+#cProxCampos[hidden]{display:none}
+.prox-grade{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+dialog.peq-d:has(#cProx:checked){width:min(440px,94vw)}

@@ -1,6 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
 import { SUPABASE_URL, SUPABASE_KEY, OAB, GOOGLE_CLIENT_ID, SITE_URL } from './config.js';
-import { calendario, calcular, MARCOS, RAMOS } from './prazos.js?v=20261203e';
+import { calendario, calcular, MARCOS, RAMOS } from './prazos.js?v=20261203g';
 
 // o link de recuperação de senha volta com #...type=recovery: guardar antes que o Supabase limpe o endereço
 let recuperando = /type=recovery/.test(location.hash);
@@ -921,7 +921,8 @@ function cartaoTar(t) {
     ${c || p ? `<small>${esc([c?.nome, p?.numero].filter(Boolean).join(' · '))}</small>` : ''}
     <div class="tar-pe">
       <span class="selo ${t.prioridade === 'alta' ? 'v' : t.prioridade === 'média' ? 'h' : 'o'}">${esc(t.prioridade)}</span>
-      ${t.prazo ? `<span class="selo ${atras ? 'v' : t.situacao !== 'feito' && t.prazo === hojeISO() ? 'h' : 'o'}">${atras ? 'atrasada · ' : t.situacao !== 'feito' && t.prazo === hojeISO() ? 'fatal · ' : ''}${br(t.prazo)}</span>` : ''}
+      ${t.prazo && t.prazo_original && t.situacao !== 'a fazer' ? `<span class="selo o" title="Agendada para ${br(t.prazo_original)}">${t.situacao === 'feito' ? br(t.prazo) : 'hoje'} · era ${br(t.prazo_original)}</span>`
+        : t.prazo ? `<span class="selo ${atras ? 'v' : t.situacao !== 'feito' && t.prazo === hojeISO() ? 'h' : 'o'}">${atras ? 'atrasada · ' : t.situacao !== 'feito' && t.prazo === hojeISO() ? 'fatal · ' : ''}${br(t.prazo)}</span>` : ''}
       ${t.responsavel ? `<span class="av mini" title="${esc(nomeDe(t.responsavel))}">${esc(iniciais(nomeDe(t.responsavel)))}</span>` : ''}
       ${t.situacao === 'feito' && t.concluida_em ? `<span class="tar-conc" title="${esc(t.conclusao_comentario || '')}">Concluída em ${dataHora(t.concluida_em)}${t.concluida_por_nome ? ' por ' + esc(t.concluida_por_nome) : ''}${t.conclusao_comentario ? `<i>${esc(t.conclusao_comentario.length > 140 ? t.conclusao_comentario.slice(0, 140) + '...' : t.conclusao_comentario)}</i>` : ''}</span>` : ''}
       <span class="tar-mov"><button class="link" type="button" data-ed="1">editar</button></span>
@@ -933,8 +934,13 @@ function cartaoTar(t) {
 async function moverTar(id, situacao) {
   const t = est.tarefas.find(x => x.id === id); if (!t || t.situacao === situacao) return;
   if (situacao === 'feito') return abrirConcluir(t);
-  t.situacao = situacao; t.concluida_em = null; desenhaTarefas();
-  const r = await sb.from('tarefas').update({ situacao, concluida_em: null }).eq('id', id);
+  // Fazendo traz a tarefa de outro dia para hoje; voltar para A fazer devolve à data agendada
+  const h = hojeISO(), upd = { situacao, concluida_em: null };
+  if (situacao === 'fazendo' && t.prazo && t.prazo !== h) { upd.prazo_original = t.prazo_original || t.prazo; upd.prazo = h; }
+  if (situacao === 'a fazer' && t.prazo_original) { upd.prazo = t.prazo_original; upd.prazo_original = null; }
+  Object.assign(t, upd); desenhaTarefas();
+  const r = await sb.from('tarefas').update(upd).eq('id', id);
+  if (!r.error && upd.prazo) avisoDesfazer(situacao === 'fazendo' ? `Trazida para hoje (estava em ${br(upd.prazo_original)}).` : `Voltou para ${br(upd.prazo)}, a data agendada.`);
   if (r.error) alertaTopo(traduz(r.error));
   await carregar();
 }
@@ -965,7 +971,8 @@ function abrirDetalheTar(t) {
   $('#dtSit').textContent = rotSit[t.situacao] + ' · prioridade ' + t.prioridade;
   $('#dtSit').className = 'det-sit pri-' + (t.prioridade === 'média' ? 'media' : t.prioridade);
   $('#dtTit').textContent = t.titulo;
-  const prazoTxt = t.prazo ? br(t.prazo) + (t.situacao !== 'feito' ? (t.prazo < h ? ' · atrasada' : t.prazo === h ? ' · fatal' : '') : '') : 'sem data';
+  const prazoTxt = t.prazo_original && t.situacao !== 'a fazer' ? `${br(t.prazo)} (trazida para o dia; agendada para ${br(t.prazo_original)})`
+    : t.prazo ? br(t.prazo) + (t.situacao !== 'feito' ? (t.prazo < h ? ' · atrasada' : t.prazo === h ? ' · fatal' : '') : '') : 'sem data';
   const linhas = [
     ['Cliente', c ? esc(c.nome) : '—'],
     ['Processo', p ? `<span class="num">${esc(p.numero)}</span>${p.natureza ? ' · ' + esc(p.natureza) : ''}${p.juizo ? '<br><small>' + esc(p.juizo) + '</small>' : ''}` : '—'],
@@ -1025,6 +1032,7 @@ $('#fTar').addEventListener('submit', e => {
     const situacao = $('#tSit').value;
     const reg = { titulo: $('#tTitulo').value.trim(), descricao: $('#tDesc').value.trim() || null, cliente_id: Number($('#tCli').value) || null,
       processo_id: Number($('#tProc').value) || null, responsavel: $('#tResp').value || null, prazo: $('#tPrazo').value || null,
+      ...(tarEd && ($('#tPrazo').value || null) !== tarEd.prazo ? { prazo_original: null } : {}),
       prioridade: $('#tPri').value, situacao,
       concluida_em: situacao === 'feito' ? new Date($('#tConcEm').value || Date.now()).toISOString() : null,
       conclusao_comentario: situacao === 'feito' ? ($('#tConcCom').value.trim() || null) : null };
@@ -1047,8 +1055,11 @@ function abrirConcluir(item, tipo = 'tarefa') {
   $('#cNota').textContent = prazo ? 'Quem lançou o prazo e o administrador recebem uma notificação.' : 'Quem criou a tarefa, o responsável e o administrador recebem uma notificação.';
   $('#cEm').value = localDT(new Date()); $('#cEm').max = localDT(new Date());
   mostraHist('#cHist', ctxDe(item, tipo), { tipo, id: item.id });
+  $('#cProx').checked = false; $('#cProxCampos').hidden = true; $('#cProxTit').required = false;
+  $('#cProxResp').innerHTML = '<option value="">Ninguém</option>' + pessoas().map(p => `<option value="${p.id}"${p.id === ((!prazo && item.responsavel) || est.perfil.id) ? ' selected' : ''}>${esc(p.nome || p.email)}</option>`).join('');
   $('#dConcluir').showModal(); $('#cCom').focus();
 }
+$('#cProx').addEventListener('change', () => { const on = $('#cProx').checked; $('#cProxCampos').hidden = !on; $('#cProxTit').required = on; if (on) $('#cProxTit').focus(); });
 $('#fConcluir').addEventListener('submit', e => {
   e.preventDefault(); const f = e.currentTarget;
   ocupado(f.querySelector('[type=submit]'), async () => {
@@ -1056,12 +1067,31 @@ $('#fConcluir').addEventListener('submit', e => {
     if (isNaN(quando)) return erro(f, 'Informe a data da conclusão.');
     if (quando.getTime() > Date.now() + 60000) return erro(f, 'A data da conclusão não pode ser no futuro.');
     const com = $('#cCom').value.trim() || null, prazo = concAlvo.tipo === 'prazo';
+    const prox = $('#cProx').checked;
+    if (prox && !$('#cProxTit').value.trim()) return erro(f, 'Escreva a próxima tarefa ou desmarque a opção.');
     const r = prazo
       ? await sb.from('prazos').update({ cumprido_em: quando.toISOString(), cumprimento_comentario: com }).eq('id', concAlvo.item.id)
       : await sb.from('tarefas').update({ situacao: 'feito', concluida_em: quando.toISOString(), conclusao_comentario: com }).eq('id', concAlvo.item.id);
     if (r.error) return erro(f, r.error);
+    let novaOk = false;
+    if (prox) {
+      const it = concAlvo.item, ctx = ctxDe(it, concAlvo.tipo);
+      let cliente_id = prazo ? null : it.cliente_id, processo_id = prazo ? null : it.processo_id;
+      if (prazo) {
+        const p = it.processo && soDig(it.processo).length >= 7 ? est.procs.find(x => soDig(x.numero) === soDig(it.processo)) : null;
+        processo_id = p?.id || null;
+        cliente_id = p?.cliente_id || est.clientes.find(c => sem(c.nome).trim() === sem(it.cliente).trim())?.id || null;
+      }
+      const origem = prazo ? `prazo "${it.ato}"` : `tarefa "${it.titulo}"`;
+      const desc = [`Depois de: ${origem}, concluído em ${dataHora(quando.toISOString())}.`, com ? `O que foi feito: ${com}` : '',
+        !cliente_id && ctx.cliente ? `Cliente: ${ctx.cliente}` : '', !processo_id && ctx.processo ? `Processo: ${ctx.processo}` : ''].filter(Boolean).join('\n');
+      const n = await sb.from('tarefas').insert({ titulo: $('#cProxTit').value.trim(), descricao: desc, cliente_id, processo_id,
+        responsavel: $('#cProxResp').value || null, prazo: $('#cProxPrazo').value || null, prioridade: $('#cProxPri').value, situacao: 'a fazer' });
+      if (n.error) { $('#dConcluir').close(); await carregar(); return avisoDesfazer('Concluído, mas a próxima tarefa não foi criada: ' + (n.error.message || n.error)); }
+      novaOk = true;
+    }
     $('#dConcluir').close(); await carregar();
-    avisoDesfazer(prazo ? 'Prazo cumprido e registrado. O administrador foi notificado.' : 'Tarefa concluída. Quem acompanha a tarefa foi notificado.');
+    avisoDesfazer((prazo ? 'Prazo cumprido e registrado. O administrador foi notificado.' : 'Tarefa concluída. Quem acompanha a tarefa foi notificado.') + (novaOk ? ' Próxima tarefa criada em A fazer.' : ''));
   });
 });
 
