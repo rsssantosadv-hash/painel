@@ -1,6 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
 import { SUPABASE_URL, SUPABASE_KEY, OAB, GOOGLE_CLIENT_ID, SITE_URL } from './config.js';
-import { calendario, calcular, MARCOS, RAMOS } from './prazos.js?v=20261203c';
+import { calendario, calcular, MARCOS, RAMOS } from './prazos.js?v=20261203e';
 
 // o link de recuperação de senha volta com #...type=recovery: guardar antes que o Supabase limpe o endereço
 let recuperando = /type=recovery/.test(location.hash);
@@ -431,6 +431,14 @@ function histPrazo() { mostraHist('#pHist', { processo: $('#pProcesso').value, c
 ['#pProcesso', '#pCliente'].forEach(s => $(s).addEventListener('change', histPrazo));
 $('#novoPrazo').addEventListener('click', () => abrirPrazo());
 $$('[data-fechar]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+// botão de fechar (×) no canto de cima de toda janela que ainda não tem um "Fechar" no topo
+$$('dialog').forEach(d => {
+  if (d.querySelector('.cfg-topo')) return;
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'fechar-x'; b.setAttribute('aria-label', 'Fechar'); b.title = 'Fechar (Esc)'; b.textContent = '×';
+  b.addEventListener('click', () => d.close());
+  d.prepend(b);
+});
 
 $('#fPrazo').addEventListener('submit', e => {
   e.preventDefault(); const f = e.currentTarget;

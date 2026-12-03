@@ -435,3 +435,10 @@ dialog.det-d{padding:22px 24px 18px;max-height:88vh;overflow:auto}
 .det-d .hist-ctx{margin-top:14px}
 .det-pe{border-top:1px solid var(--linha);padding-top:12px}
 @media (max-width:520px){.det-grade{grid-template-columns:1fr}.det-pe{flex-wrap:wrap}}
+
+/* fechar (×) no canto das janelas */
+dialog{position:fixed}
+.fechar-x{position:absolute;top:10px;right:12px;z-index:2;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--tinta-2);font-size:22px;line-height:1;cursor:pointer}
+.fechar-x:hover{background:var(--fundo);color:var(--tinta)}
+.fechar-x:focus-visible{outline:2px solid var(--acento);outline-offset:1px}
+dialog:has(.fechar-x) h2{padding-right:34px}
