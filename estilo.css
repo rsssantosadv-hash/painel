@@ -451,3 +451,14 @@ dialog:has(.fechar-x) h2{padding-right:34px}
 #cProxCampos[hidden]{display:none}
 .prox-grade{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 dialog.peq-d:has(#cProx:checked){width:min(440px,94vw)}
+/* Coluna lateral com rolagem própria (03/12/2026): em tela baixa os botões e o perfil ficavam fora da vista */
+.lateral{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+.lateral::-webkit-scrollbar{width:6px}
+.lateral::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:3px}
+.lateral>*{flex-shrink:0}
+@media (max-height:760px){
+  .lateral{padding-top:12px;padding-bottom:12px}
+  .lat-logo{margin-bottom:8px}
+  .lat-logo .marca-sf img{height:52px!important}
+  .lateral nav button,.lat-item{padding-top:7px;padding-bottom:7px}
+}
