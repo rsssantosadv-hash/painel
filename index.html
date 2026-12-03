@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://comunicaapi.pje.jus.br https://cdn.jsdelivr.net https://www.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; manifest-src 'self'; worker-src 'self'; img-src 'self' data: blob: https://*.supabase.co; style-src 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Painel · Santos Freitas</title>
-<link rel="stylesheet" href="estilo.css?v=20261203i">
+<link rel="stylesheet" href="estilo.css?v=20261203j">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#14203A">
 <link rel="icon" href="img/icone-192.png">
@@ -370,6 +370,10 @@
         <label><input type="radio" name="tema" value=""> Claro</label>
         <label><input type="radio" name="tema" value="escuro"> Escuro</label>
       </fieldset>
+      <fieldset class="seg cfg-botoes"><legend>Botões da busca do Painel geral</legend>
+        <div id="cfgBotoes"></div>
+      </fieldset>
+      <p class="nota">Desmarque os botões que não usa. A escolha fica gravada neste aparelho.</p>
     </div>
     <div data-cfgp="ajuda" hidden>
       <h3 class="aj-t">Como usar o painel</h3>
@@ -485,6 +489,6 @@
 </dialog>
 <div class="aviso-flut" id="avisoFlut" role="status" hidden><span id="avisoTxt"></span><button class="link" type="button" id="avisoDesfazer">Desfazer</button></div>
 
-<script type="module" src="app.js?v=20261203g"></script>
+<script type="module" src="app.js?v=20261203j"></script>
 </body>
 </html>

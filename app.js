@@ -845,9 +845,23 @@ $('#kpis').addEventListener('click', e => {
 // busca geral com filtros de tipo e período
 const tiposBusca = { tudo: 'Tudo', clientes: 'Clientes', processos: 'Processos', prazos: 'Prazos', intimacoes: 'Intimações', audiencias: 'Audiências' };
 est.tipoBusca = 'tudo';
+// botões da busca que aparecem no Painel geral (escolha em Configurações > Aparência, lembrada neste aparelho)
+est.tbOcultos = [];
+try { est.tbOcultos = JSON.parse(localStorage.getItem('botoesBuscaOcultos') || '[]'); } catch {}
+function desenhaCfgBotoes() {
+  $('#cfgBotoes').innerHTML = Object.keys(tiposBusca).map(k => `<label><input type="checkbox" data-tbv="${k}"${est.tbOcultos.includes(k) ? '' : ' checked'}> ${tiposBusca[k]}</label>`).join('');
+}
+$('#cfgBotoes').addEventListener('change', e => {
+  const k = e.target.dataset.tbv; if (!k) return;
+  est.tbOcultos = e.target.checked ? est.tbOcultos.filter(x => x !== k) : [...new Set([...est.tbOcultos, k])];
+  try { localStorage.setItem('botoesBuscaOcultos', JSON.stringify(est.tbOcultos)); } catch {}
+  buscaGeral();
+});
+desenhaCfgBotoes();
 function buscaGeral() {
   const q = $('#buscaGeral').value.trim(), per = Number($('#buscaPeriodo').value);
-  $('#filtrosBusca').innerHTML = Object.keys(tiposBusca).map(k => `<button type="button" data-tb="${k}" aria-pressed="${est.tipoBusca === k}">${tiposBusca[k]}</button>`).join('');
+  if (est.tbOcultos.includes(est.tipoBusca)) est.tipoBusca = 'tudo';
+  $('#filtrosBusca').innerHTML = Object.keys(tiposBusca).filter(k => !est.tbOcultos.includes(k)).map(k => `<button type="button" data-tb="${k}" aria-pressed="${est.tipoBusca === k}">${tiposBusca[k]}</button>`).join('');
   const caixa = $('#resultadosBusca');
   if (q.length < 2) { caixa.hidden = true; $('#geralCorpo').hidden = false; return; }
   const tem = t => est.tipoBusca === 'tudo' || est.tipoBusca === t;

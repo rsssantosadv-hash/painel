@@ -458,3 +458,6 @@ dialog.peq-d:has(#cProx:checked){width:min(440px,94vw)}
   .lat-logo .marca-sf img{height:52px!important}
   .lateral nav button,.lat-item{padding-top:7px;padding-bottom:7px}
 }
+/* Configurações: botões da busca (03/12/2026) */
+.cfg-botoes #cfgBotoes{display:flex;flex-wrap:wrap;gap:6px 16px}
+.cfg-botoes label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
