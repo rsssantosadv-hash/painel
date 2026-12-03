@@ -255,7 +255,7 @@ const filtrosP = {
   abertos: x => !x.cumprido_em,
   cumpridos: x => !!x.cumprido_em,
 };
-const nomesP = { vencidos: 'Vencidos', hoje: 'Hoje', semana: 'Até sexta', abertos: 'Todos em aberto', cumpridos: 'Cumpridos' };
+const nomesP = { vencidos: 'Vencidos', hoje: 'Fatais', semana: 'Até sexta', abertos: 'Todos em aberto', cumpridos: 'Cumpridos' };
 
 function linkAgenda(x) {
   const d = x.vencimento.replaceAll('-', ''), d2 = somaDias(x.vencimento, 1).replaceAll('-', '');
@@ -273,7 +273,7 @@ function desenhaPrazos() {
   if (est.filtroP === 'cumpridos') lista.reverse();
   $('#listaPrazos').innerHTML = lista.length ? lista.map(x => {
     const cls = x.cumprido_em ? 'feito' : x.vencimento < hoje ? 'vencido' : x.vencimento === hoje ? 'hoje' : '';
-    const selo = x.cumprido_em ? '<span class="selo f">cumprido</span>' : x.vencimento < hoje ? '<span class="selo v">vencido</span>' : x.vencimento === hoje ? '<span class="selo h">vence hoje</span>' : '';
+    const selo = x.cumprido_em ? '<span class="selo f">cumprido</span>' : x.vencimento < hoje ? '<span class="selo v">vencido</span>' : x.vencimento === hoje ? '<span class="selo h">fatal</span>' : '';
     return `<div class="item ${cls}">
       <div class="data num">${br(x.vencimento)}<small>${esc(x.contagem === 'data fixa' ? 'data fixa' : x.dias ? `${x.dias} dias ${x.contagem}` : '')}</small></div>
       <div><b>${esc(x.ato)}</b><div class="meta"><span>${esc(x.cliente)}</span>${x.processo ? `<span class="num">${esc(x.processo)}</span>` : ''}${x.juizo ? `<span>${esc(x.juizo)}</span>` : ''}${selo}</div>${x.cumprido_em ? `<p class="conc-obs"><b>Cumprido em ${dataHora(x.cumprido_em)}${x.cumprido_por_nome ? ' por ' + esc(x.cumprido_por_nome) : ''}</b>${x.cumprimento_comentario ? '<br>' + esc(x.cumprimento_comentario) : ''}</p>` : ''}</div>
@@ -711,7 +711,7 @@ function desenhaGeral() {
   const noPrazo = cump30.filter(x => x.cumprido_em.slice(0, 10) <= x.vencimento).length;
   const kpis = [
     { n: abertos.filter(x => x.vencimento < h).length, t: 'prazos vencidos', cls: 'v', ir: ['prazos', 'vencidos'] },
-    { n: abertos.filter(x => x.vencimento === h).length, t: 'vencem hoje', cls: 'h', ir: ['prazos', 'hoje'] },
+    { n: abertos.filter(x => x.vencimento === h).length, t: 'fatais hoje', cls: 'h', ir: ['prazos', 'hoje'] },
     { n: abertos.filter(x => x.vencimento > h && x.vencimento <= em7).length, t: 'nos próximos 7 dias', ir: ['prazos', 'abertos'] },
     { n: est.intim.filter(x => x.situacao === 'a analisar').length, t: 'intimações a analisar', ir: ['intimacoes'] },
     { n: est.aud.filter(x => x.quando.slice(0, 10) >= h && x.quando.slice(0, 10) <= em7).length, t: 'audiências na semana', ir: ['audiencias'] },
@@ -723,9 +723,9 @@ function desenhaGeral() {
 
   // agenda: próximos 14 dias (prazos + audiências do painel + Google Agenda, se ligado)
   const fim = somaDias(h, 14), itens = [];
-  abertos.filter(x => x.vencimento <= fim).forEach(x => itens.push({ dia: x.vencimento < h ? h : x.vencimento, hora: '', tipo: x.vencimento < h ? 'vencido' : 'prazo', abre: 'prazo:' + x.id, titulo: x.ato, sub: [x.cliente, x.processo].filter(Boolean).join(' · ') }));
+  abertos.filter(x => x.vencimento <= fim).forEach(x => itens.push({ dia: x.vencimento < h ? h : x.vencimento, hora: '', tipo: x.vencimento < h ? 'vencido' : x.vencimento === h ? 'fatal' : 'prazo', abre: 'prazo:' + x.id, titulo: x.ato, sub: [x.cliente, x.processo].filter(Boolean).join(' · ') }));
   est.aud.filter(x => x.quando.slice(0, 10) >= h && x.quando.slice(0, 10) <= fim).forEach(x => { const d = new Date(x.quando); itens.push({ dia: x.quando.slice(0, 10), hora: d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), tipo: 'audiência', abre: 'aud:' + x.id, titulo: `${x.tipo} · ${x.cliente}`, sub: [x.processo, x.juizo].filter(Boolean).join(' · ') }); });
-  est.tarefas.filter(t => t.situacao !== 'feito' && t.prazo && t.prazo <= fim).forEach(t => { const c = est.clientes.find(x => x.id === t.cliente_id); itens.push({ dia: t.prazo < h ? h : t.prazo, hora: '', tipo: 'tarefa', abre: 'tarefa:' + t.id, titulo: t.titulo, sub: [c?.nome, t.prazo < h ? 'atrasada' : ''].filter(Boolean).join(' · ') }); });
+  est.tarefas.filter(t => t.situacao !== 'feito' && t.prazo && t.prazo <= fim).forEach(t => { const c = est.clientes.find(x => x.id === t.cliente_id); itens.push({ dia: t.prazo < h ? h : t.prazo, hora: '', tipo: 'tarefa', abre: 'tarefa:' + t.id, titulo: t.titulo, sub: [c?.nome, t.prazo < h ? 'atrasada' : t.prazo === h ? 'fatal' : ''].filter(Boolean).join(' · ') }); });
   (est.google || []).filter(e => e.dia >= h && e.dia <= fim && !jaNoPainel(e)).forEach(e => itens.push(e));
   itens.sort((a, b) => (a.dia + (a.hora || '00:00')).localeCompare(b.dia + (b.hora || '00:00')));
   itens.splice(est.qtd?.ag || 10);
@@ -742,7 +742,7 @@ function desenhaGeral() {
   const fila = abertos.slice().sort((a, b) => a.vencimento.localeCompare(b.vencimento)).slice(0, est.qtd?.pri || 10);
   $('#prioridade').innerHTML = fila.length ? fila.map((x, i) => {
     const d = diasAte(x.vencimento), urg = Math.max(6, Math.min(100, 100 - Math.max(d, 0) * 6.5));
-    const est_ = d < 0 ? ['v', `vencido há ${plural(-d, 'dia', 'dias')}`] : d === 0 ? ['h', 'vence hoje'] : d <= 5 ? ['h', `vence em ${plural(d, 'dia', 'dias')}`] : ['o', `vence em ${d} dias`];
+    const est_ = d < 0 ? ['v', `vencido há ${plural(-d, 'dia', 'dias')}`] : d === 0 ? ['h', 'fatal'] : d <= 5 ? ['h', `vence em ${plural(d, 'dia', 'dias')}`] : ['o', `vence em ${d} dias`];
     return `<div class="pri-l clicavel" style="--i:${i}" data-abre="prazo:${x.id}" tabindex="0" role="button" title="Abrir o prazo"><div class="pri-txt"><b>${esc(x.ato)}</b><small>${esc(x.cliente)} · ${br(x.vencimento)}</small></div>
       <div class="pri-barra" role="img" aria-label="${esc(est_[1])}"><span class="pri-fill ${est_[0]}" style="--w:${urg}%"></span></div><span class="selo ${est_[0]}">${esc(est_[1])}</span></div>`;
   }).join('') : '<div class="vazio">Nenhum prazo em aberto.</div>';
@@ -862,7 +862,7 @@ function cartaoTar(t) {
     ${c || p ? `<small>${esc([c?.nome, p?.numero].filter(Boolean).join(' · '))}</small>` : ''}
     <div class="tar-pe">
       <span class="selo ${t.prioridade === 'alta' ? 'v' : t.prioridade === 'média' ? 'h' : 'o'}">${esc(t.prioridade)}</span>
-      ${t.prazo ? `<span class="selo ${atras ? 'v' : 'o'}">${atras ? 'atrasada · ' : ''}${br(t.prazo)}</span>` : ''}
+      ${t.prazo ? `<span class="selo ${atras ? 'v' : t.situacao !== 'feito' && t.prazo === hojeISO() ? 'h' : 'o'}">${atras ? 'atrasada · ' : t.situacao !== 'feito' && t.prazo === hojeISO() ? 'fatal · ' : ''}${br(t.prazo)}</span>` : ''}
       ${t.responsavel ? `<span class="av mini" title="${esc(nomeDe(t.responsavel))}">${esc(iniciais(nomeDe(t.responsavel)))}</span>` : ''}
       ${t.situacao === 'feito' && t.concluida_em ? `<span class="tar-conc" title="${esc(t.conclusao_comentario || '')}">Concluída em ${dataHora(t.concluida_em)}${t.concluida_por_nome ? ' por ' + esc(t.concluida_por_nome) : ''}${t.conclusao_comentario ? `<i>${esc(t.conclusao_comentario.length > 140 ? t.conclusao_comentario.slice(0, 140) + '...' : t.conclusao_comentario)}</i>` : ''}</span>` : ''}
       <span class="tar-mov"><button class="link" type="button" data-ed="1">editar</button></span>
@@ -1249,7 +1249,7 @@ function desenhaAgenda() {
   $('#agAtualizar').hidden = !lig;
   desenhaQtd();
   const h = hojeISO(), fim = somaDias(h, 30), itens = [];
-  est.prazos.filter(x => !x.cumprido_em && x.vencimento <= fim).forEach(x => itens.push({ dia: x.vencimento < h ? h : x.vencimento, hora: '', tipo: x.vencimento < h ? 'vencido' : 'prazo', abre: 'prazo:' + x.id, titulo: x.ato, sub: [x.cliente, x.processo].filter(Boolean).join(' · ') }));
+  est.prazos.filter(x => !x.cumprido_em && x.vencimento <= fim).forEach(x => itens.push({ dia: x.vencimento < h ? h : x.vencimento, hora: '', tipo: x.vencimento < h ? 'vencido' : x.vencimento === h ? 'fatal' : 'prazo', abre: 'prazo:' + x.id, titulo: x.ato, sub: [x.cliente, x.processo].filter(Boolean).join(' · ') }));
   est.aud.filter(x => x.quando.slice(0, 10) >= h && x.quando.slice(0, 10) <= fim).forEach(x => { const d = new Date(x.quando); itens.push({ dia: x.quando.slice(0, 10), hora: d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), tipo: 'audiência', abre: 'aud:' + x.id, titulo: `${x.tipo} · ${x.cliente}`, sub: [x.processo, x.juizo].filter(Boolean).join(' · ') }); });
   est.tarefas.filter(t => t.situacao !== 'feito' && t.prazo && t.prazo <= fim).forEach(t => itens.push({ dia: t.prazo < h ? h : t.prazo, hora: '', tipo: 'tarefa', abre: 'tarefa:' + t.id, titulo: t.titulo, sub: '' }));
   (est.google || []).filter(e => e.dia >= h && e.dia <= fim && !jaNoPainel(e)).forEach(e => itens.push({ ...e, tipo: e.tipo === 'audiência' ? 'audiência' : 'google' }));
@@ -1277,13 +1277,13 @@ function mayaMsg(html, quem = 'maya') {
   $('#mayaCorpo').appendChild(d); $('#mayaCorpo').scrollTop = 1e6;
 }
 const li = xs => `<ul>${xs.map(x => `<li>${x}</li>`).join('')}</ul>`;
-const fPrazo = x => `<b>${esc(x.ato)}</b> · ${esc(x.cliente)} · ${br(x.vencimento)}${x.vencimento < hojeISO() ? ' <span class="selo v">vencido</span>' : x.vencimento === hojeISO() ? ' <span class="selo h">hoje</span>' : ''}`;
+const fPrazo = x => `<b>${esc(x.ato)}</b> · ${esc(x.cliente)} · ${br(x.vencimento)}${x.vencimento < hojeISO() ? ' <span class="selo v">vencido</span>' : x.vencimento === hojeISO() ? ' <span class="selo h">fatal</span>' : ''}`;
 const fAud = x => `<b>${new Date(x.quando).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</b> · ${esc(x.tipo)} · ${esc(x.cliente)}${x.processo ? ' · ' + esc(x.processo) : ''}`;
 const irPara = (sec, txt) => `<button class="link" type="button" data-maya-ir="${sec}">${txt}</button>`;
 function janelaDias(t) {
   const h = hojeISO();
   if (/amanh/.test(t)) return [somaDias(h, 1), somaDias(h, 1), 'amanhã'];
-  if (/\bhoje\b/.test(t)) return [h, h, 'hoje'];
+  if (/\bhoje\b|\bfata(l|is)\b/.test(t)) return [h, h, 'hoje (fatais)'];
   if (/proxim[ao] semana/.test(t)) { const w = new Date(h + 'T12:00:00Z').getUTCDay(); const seg = somaDias(h, 8 - (w || 7)); return [seg, somaDias(seg, 6), 'na próxima semana']; }
   if (/\bmes\b/.test(t)) return [h, somaDias(h, 30), 'nos próximos 30 dias'];
   const m = t.match(/(\d{1,3}) dias/); if (m) return [h, somaDias(h, Number(m[1])), `nos próximos ${m[1]} dias`];
