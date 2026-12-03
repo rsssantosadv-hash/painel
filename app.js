@@ -11,6 +11,8 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const hojeISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 const br = s => (s ? s.slice(0, 10).split('-').reverse().join('/') : '');
 const somaDias = (s, n) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const dataHora = s => new Date(s).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
+const localDT = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); };
 const iniciais = n => String(n || '?').trim().split(/\s+/).filter(Boolean).map(p => p[0]).slice(0, 2).join('').toUpperCase();
 
 const est = { perfil: null, prazos: [], intim: [], aud: [], perfis: [], clientes: [], procs: [], tarefas: [], lanc: [], filtroC: 'ativos', ordemC: 'nome', buscaC: '', filtroP: 'abertos', filtroI: 'a analisar', feriados: null, emailPendente: '' };
@@ -241,6 +243,7 @@ async function carregar() {
   est.clientes = c.data || []; est.procs = pr.data || []; est.tarefas = t.data || []; est.lanc = l.data || [];
   desenhaPrazos(); desenhaIntim(); desenhaAud(); desenhaUsuarios(); desenhaClientes(); desenhaTarefas(); desenhaFinanceiro(); desenhaAgenda(); desenhaConcluidas(); desenhaGeral();
   if (adm) carregarLixeira();
+  carregarNotif();
 }
 
 // prazos
@@ -273,7 +276,7 @@ function desenhaPrazos() {
     const selo = x.cumprido_em ? '<span class="selo f">cumprido</span>' : x.vencimento < hoje ? '<span class="selo v">vencido</span>' : x.vencimento === hoje ? '<span class="selo h">vence hoje</span>' : '';
     return `<div class="item ${cls}">
       <div class="data num">${br(x.vencimento)}<small>${esc(x.contagem === 'data fixa' ? 'data fixa' : x.dias ? `${x.dias} dias ${x.contagem}` : '')}</small></div>
-      <div><b>${esc(x.ato)}</b><div class="meta"><span>${esc(x.cliente)}</span>${x.processo ? `<span class="num">${esc(x.processo)}</span>` : ''}${x.juizo ? `<span>${esc(x.juizo)}</span>` : ''}${selo}</div></div>
+      <div><b>${esc(x.ato)}</b><div class="meta"><span>${esc(x.cliente)}</span>${x.processo ? `<span class="num">${esc(x.processo)}</span>` : ''}${x.juizo ? `<span>${esc(x.juizo)}</span>` : ''}${selo}</div>${x.cumprido_em ? `<p class="conc-obs"><b>Cumprido em ${dataHora(x.cumprido_em)}${x.cumprido_por_nome ? ' por ' + esc(x.cumprido_por_nome) : ''}</b>${x.cumprimento_comentario ? '<br>' + esc(x.cumprimento_comentario) : ''}</p>` : ''}</div>
       <div class="acoes">
         ${x.cumprido_em ? `<button class="btn sec peq" data-p="reabrir" data-id="${x.id}">Reabrir</button>` : `<button class="btn ok peq" data-p="cumprir" data-id="${x.id}">Cumprido</button>`}
         <button class="btn sec peq" data-p="editar" data-id="${x.id}">Editar</button>
@@ -318,7 +321,7 @@ $('#listaPrazos').addEventListener('click', async e => {
   if (b.dataset.p === 'apagar' && !(await confirmaDuplo(b, 'Apagar este prazo?'))) return;
   await ocupado(b, async () => {
     let r;
-    if (b.dataset.p === 'cumprir') r = await sb.from('prazos').update({ cumprido_em: new Date().toISOString() }).eq('id', id);
+    if (b.dataset.p === 'cumprir') return abrirConcluir(x, 'prazo');
     if (b.dataset.p === 'reabrir') r = await sb.from('prazos').update({ cumprido_em: null }).eq('id', id);
     if (b.dataset.p === 'apagar') r = await paraLixeira('prazos', id);
     if (r?.error) alertaTopo(traduz(r.error));
@@ -351,8 +354,11 @@ function abrirPrazo(x = null, intim = null, base = null) {
   $('#pComarca').value = comarcaDe($('#pJuizo').value, $('#pProcesso').value) || 'Salvador';
   $('#pVenc').value = v.vencimento || '';
   $('#pObs').value = v.observacao || '';
+  $('#pCumpBloco').hidden = !v.cumprido_em;
+  $('#pCumpEm').value = v.cumprido_em ? localDT(v.cumprido_em) : ''; $('#pCumpEm').max = localDT(new Date());
+  $('#pCumpCom').value = v.cumprimento_comentario || ''; $('#pCumpPor').textContent = v.cumprido_por_nome || '';
   if (base) { $('#pCliente').value = base.cliente; $('#pProcesso').value = base.processo || ''; $('#pJuizo').value = base.juizo || ''; $('#pComarca').value = comarcaDe(base.juizo || '', base.processo || '') || 'Salvador'; }
-  sugerir();
+  sugerir(); histPrazo();
   $('#dPrazo').showModal();
 }
 function sugerir() {
@@ -370,6 +376,8 @@ function sugerir() {
   if (!$('#pVenc').value) $('#pVenc').value = r.vencimento;
 }
 ['#pInicio', '#pDias', '#pContagem', '#pComarca', '#pSuspensao'].forEach(s => $(s).addEventListener('input', sugerir));
+function histPrazo() { mostraHist('#pHist', { processo: $('#pProcesso').value, cliente: $('#pCliente').value }, editando ? { tipo: 'prazo', id: editando.id } : {}); }
+['#pProcesso', '#pCliente'].forEach(s => $(s).addEventListener('change', histPrazo));
 $('#novoPrazo').addEventListener('click', () => abrirPrazo());
 $$('[data-fechar]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 
@@ -381,6 +389,7 @@ $('#fPrazo').addEventListener('submit', e => {
       juizo: $('#pJuizo').value.trim() || null, inicio: $('#pInicio').value || null, dias: Number($('#pDias').value) || null,
       contagem: $('#pContagem').value, vencimento: $('#pVenc').value, observacao: $('#pObs').value.trim() || null,
     };
+    if (editando?.cumprido_em) { reg.cumprido_em = new Date($('#pCumpEm').value || editando.cumprido_em).toISOString(); reg.cumprimento_comentario = $('#pCumpCom').value.trim() || null; }
     let r;
     if (editando) r = await sb.from('prazos').update(reg).eq('id', editando.id);
     else r = await sb.from('prazos').insert({ ...reg, origem: intimOrigem ? 'DJEN' : 'manual', intimacao_id: intimOrigem?.id || null });
@@ -458,7 +467,7 @@ $('#buscarDjen').addEventListener('click', e => ocupado(e.currentTarget, async (
 function desenhaAud() {
   const agora = new Date().toISOString(), adm = est.perfil.papel === 'adm';
   const futuras = est.aud.filter(x => x.quando >= agora), passadas = est.aud.filter(x => x.quando < agora).reverse().slice(0, 20);
-  const linha = x => { const d = new Date(x.quando); return `<div class="item ${x.quando < agora ? 'feito' : ''}">
+  const linha = x => { const d = new Date(x.quando); return `<div class="item ${x.quando < agora ? 'feito' : ''}" data-aud-id="${x.id}">
     <div class="data num">${d.toLocaleDateString('pt-BR')}<small>${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</small></div>
     <div><b>${esc(x.tipo)} · ${esc(x.cliente)}</b><div class="meta">${x.processo ? `<span class="num">${esc(x.processo)}</span>` : ''}${x.juizo ? `<span>${esc(x.juizo)}</span>` : ''}${x.formato ? `<span class="selo o">${esc(x.formato)}</span>` : ''}</div></div>
     <div class="acoes">${/^https:\/\//.test(x.link || '') ? `<a class="btn sec peq" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir sala</a>` : ''}${adm ? `<button class="btn nao peq" data-a="apagar" data-id="${x.id}">Apagar</button>` : ''}</div>
@@ -714,16 +723,16 @@ function desenhaGeral() {
 
   // agenda: próximos 14 dias (prazos + audiências do painel + Google Agenda, se ligado)
   const fim = somaDias(h, 14), itens = [];
-  abertos.filter(x => x.vencimento <= fim).forEach(x => itens.push({ dia: x.vencimento < h ? h : x.vencimento, hora: '', tipo: x.vencimento < h ? 'vencido' : 'prazo', titulo: x.ato, sub: [x.cliente, x.processo].filter(Boolean).join(' · ') }));
-  est.aud.filter(x => x.quando.slice(0, 10) >= h && x.quando.slice(0, 10) <= fim).forEach(x => { const d = new Date(x.quando); itens.push({ dia: x.quando.slice(0, 10), hora: d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), tipo: 'audiência', titulo: `${x.tipo} · ${x.cliente}`, sub: [x.processo, x.juizo].filter(Boolean).join(' · ') }); });
-  est.tarefas.filter(t => t.situacao !== 'feito' && t.prazo && t.prazo <= fim).forEach(t => { const c = est.clientes.find(x => x.id === t.cliente_id); itens.push({ dia: t.prazo < h ? h : t.prazo, hora: '', tipo: 'tarefa', titulo: t.titulo, sub: [c?.nome, t.prazo < h ? 'atrasada' : ''].filter(Boolean).join(' · ') }); });
+  abertos.filter(x => x.vencimento <= fim).forEach(x => itens.push({ dia: x.vencimento < h ? h : x.vencimento, hora: '', tipo: x.vencimento < h ? 'vencido' : 'prazo', abre: 'prazo:' + x.id, titulo: x.ato, sub: [x.cliente, x.processo].filter(Boolean).join(' · ') }));
+  est.aud.filter(x => x.quando.slice(0, 10) >= h && x.quando.slice(0, 10) <= fim).forEach(x => { const d = new Date(x.quando); itens.push({ dia: x.quando.slice(0, 10), hora: d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), tipo: 'audiência', abre: 'aud:' + x.id, titulo: `${x.tipo} · ${x.cliente}`, sub: [x.processo, x.juizo].filter(Boolean).join(' · ') }); });
+  est.tarefas.filter(t => t.situacao !== 'feito' && t.prazo && t.prazo <= fim).forEach(t => { const c = est.clientes.find(x => x.id === t.cliente_id); itens.push({ dia: t.prazo < h ? h : t.prazo, hora: '', tipo: 'tarefa', abre: 'tarefa:' + t.id, titulo: t.titulo, sub: [c?.nome, t.prazo < h ? 'atrasada' : ''].filter(Boolean).join(' · ') }); });
   (est.google || []).filter(e => e.dia >= h && e.dia <= fim && !jaNoPainel(e)).forEach(e => itens.push(e));
   itens.sort((a, b) => (a.dia + (a.hora || '00:00')).localeCompare(b.dia + (b.hora || '00:00')));
   itens.splice(est.qtd?.ag || 10);
   const porDia = new Map(); itens.forEach(x => { if (!porDia.has(x.dia)) porDia.set(x.dia, []); porDia.get(x.dia).push(x); });
   $('#agendaGeral').innerHTML = porDia.size ? [...porDia].map(([dia, xs]) => {
     const d = new Date(dia + 'T12:00:00'), rot = dia === h ? 'Hoje' : dia === somaDias(h, 1) ? 'Amanhã' : d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
-    return `<div class="ag-dia"><div class="ag-rot">${esc(rot)}</div><div>${xs.map(x => `<div class="ag-item t-${x.tipo.replace(/\W/g, '')}">
+    return `<div class="ag-dia"><div class="ag-rot">${esc(rot)}</div><div>${xs.map(x => `<div class="ag-item t-${x.tipo.replace(/\W/g, '')}${x.abre || x.link ? ' clicavel' : ''}"${x.abre ? ` data-abre="${x.abre}" tabindex="0" role="button" title="Abrir"` : x.link ? ` data-link="${esc(x.link)}" tabindex="0" role="button" title="Abrir no Google Agenda"` : ''}>
       <span class="ag-hora num">${esc(x.hora || '')}</span><span class="ag-tipo">${esc(x.tipo)}</span>
       <div><b>${esc(x.titulo)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</div>${x.link ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">abrir</a>` : ''}</div>`).join('')}</div></div>`;
   }).join('') : '<div class="vazio">Nada marcado nos próximos 14 dias.</div>';
@@ -734,7 +743,7 @@ function desenhaGeral() {
   $('#prioridade').innerHTML = fila.length ? fila.map((x, i) => {
     const d = diasAte(x.vencimento), urg = Math.max(6, Math.min(100, 100 - Math.max(d, 0) * 6.5));
     const est_ = d < 0 ? ['v', `vencido há ${plural(-d, 'dia', 'dias')}`] : d === 0 ? ['h', 'vence hoje'] : d <= 5 ? ['h', `vence em ${plural(d, 'dia', 'dias')}`] : ['o', `vence em ${d} dias`];
-    return `<div class="pri-l" style="--i:${i}"><div class="pri-txt"><b>${esc(x.ato)}</b><small>${esc(x.cliente)} · ${br(x.vencimento)}</small></div>
+    return `<div class="pri-l clicavel" style="--i:${i}" data-abre="prazo:${x.id}" tabindex="0" role="button" title="Abrir o prazo"><div class="pri-txt"><b>${esc(x.ato)}</b><small>${esc(x.cliente)} · ${br(x.vencimento)}</small></div>
       <div class="pri-barra" role="img" aria-label="${esc(est_[1])}"><span class="pri-fill ${est_[0]}" style="--w:${urg}%"></span></div><span class="selo ${est_[0]}">${esc(est_[1])}</span></div>`;
   }).join('') : '<div class="vazio">Nenhum prazo em aberto.</div>';
 
@@ -749,6 +758,18 @@ function desenhaGeral() {
   buscaGeral(); desenhaQtd();
   requestAnimationFrame(() => $('#telaPainel').classList.add('animar'));
 }
+// clique (ou Enter) num item do Painel geral ou da Agenda abre o registro
+function abreItem(el) {
+  if (el.dataset.link) return window.open(el.dataset.link, '_blank', 'noopener');
+  const [tipo, id] = el.dataset.abre.split(':'), n = Number(id);
+  if (tipo === 'prazo') { const x = est.prazos.find(p => p.id === n); if (x) abrirPrazo(x); }
+  if (tipo === 'tarefa') { const t = est.tarefas.find(p => p.id === n); if (t) abrirTar(t); }
+  if (tipo === 'aud') { aba('audiencias'); requestAnimationFrame(() => { const a = document.querySelector(`[data-aud-id="${n}"]`); if (a) { a.scrollIntoView({ block: 'center' }); a.classList.add('destaque'); setTimeout(() => a.classList.remove('destaque'), 2500); } }); }
+}
+['#agendaGeral', '#agLista', '#prioridade'].forEach(sel => {
+  $(sel).addEventListener('click', e => { if (e.target.closest('a')) return; const el = e.target.closest('[data-abre],[data-link]'); if (el) abreItem(el); });
+  $(sel).addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const el = e.target.closest('[data-abre],[data-link]'); if (el) { e.preventDefault(); abreItem(el); } });
+});
 function contaAte(el, alvo) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || !alvo) { el.textContent = alvo; return; }
   const t0 = performance.now(), dur = 700;
@@ -843,15 +864,18 @@ function cartaoTar(t) {
       <span class="selo ${t.prioridade === 'alta' ? 'v' : t.prioridade === 'média' ? 'h' : 'o'}">${esc(t.prioridade)}</span>
       ${t.prazo ? `<span class="selo ${atras ? 'v' : 'o'}">${atras ? 'atrasada · ' : ''}${br(t.prazo)}</span>` : ''}
       ${t.responsavel ? `<span class="av mini" title="${esc(nomeDe(t.responsavel))}">${esc(iniciais(nomeDe(t.responsavel)))}</span>` : ''}
-      <span class="tar-mov">${idx > 0 ? `<button class="link" type="button" data-mv="${colunas[idx - 1][0]}" aria-label="Voltar para ${colunas[idx - 1][1]}">‹</button>` : ''}
-        <button class="link" type="button" data-ed="1">editar</button>
-        ${idx < 2 ? `<button class="link" type="button" data-mv="${colunas[idx + 1][0]}" aria-label="Mover para ${colunas[idx + 1][1]}">›</button>` : ''}</span>
+      ${t.situacao === 'feito' && t.concluida_em ? `<span class="tar-conc" title="${esc(t.conclusao_comentario || '')}">Concluída em ${dataHora(t.concluida_em)}${t.concluida_por_nome ? ' por ' + esc(t.concluida_por_nome) : ''}${t.conclusao_comentario ? `<i>${esc(t.conclusao_comentario.length > 140 ? t.conclusao_comentario.slice(0, 140) + '...' : t.conclusao_comentario)}</i>` : ''}</span>` : ''}
+      <span class="tar-mov"><button class="link" type="button" data-ed="1">editar</button></span>
+    </div>
+    <div class="tar-sit" role="group" aria-label="Situação da tarefa">${colunas.map(([s, r]) =>
+      `<button type="button" data-mv="${s}" aria-pressed="${s === t.situacao}"${s === t.situacao ? ' disabled' : ''} title="${s === 'feito' ? 'Concluir (pede a data e o que foi feito)' : 'Mover para ' + r}">${r}</button>`).join('')}
     </div></article>`;
 }
 async function moverTar(id, situacao) {
   const t = est.tarefas.find(x => x.id === id); if (!t || t.situacao === situacao) return;
-  t.situacao = situacao; t.concluida_em = situacao === 'feito' ? new Date().toISOString() : null; desenhaTarefas();
-  const r = await sb.from('tarefas').update({ situacao, concluida_em: t.concluida_em }).eq('id', id);
+  if (situacao === 'feito') return abrirConcluir(t);
+  t.situacao = situacao; t.concluida_em = null; desenhaTarefas();
+  const r = await sb.from('tarefas').update({ situacao, concluida_em: null }).eq('id', id);
   if (r.error) alertaTopo(traduz(r.error));
   await carregar();
 }
@@ -881,10 +905,21 @@ function abrirTar(t = null, base = {}) {
   $('#tResp').innerHTML = '<option value="">Ninguém</option>' + pessoas().map(p => `<option value="${p.id}"${p.id === (t ? t.responsavel : est.perfil.id) ? ' selected' : ''}>${esc(p.nome || p.email)}</option>`).join('');
   $('#tTitulo').value = v.titulo || ''; $('#tDesc').value = v.descricao || ''; $('#tPrazo').value = v.prazo || '';
   $('#tPri').value = v.prioridade || 'média'; $('#tSit').value = v.situacao || 'a fazer';
+  $('#tConcEm').value = localDT(v.concluida_em || new Date()); $('#tConcEm').max = localDT(new Date());
+  $('#tConcCom').value = v.conclusao_comentario || '';
+  $('#tConcPor').textContent = v.concluida_por_nome || (v.situacao === 'feito' ? '' : 'você, ao salvar');
+  $('#tConcBloco').hidden = $('#tSit').value !== 'feito';
+  histTar();
   $('#tApagar').hidden = !t || !(est.perfil.papel === 'adm' || t.criado_por === est.perfil.id);
   $('#dTar').showModal();
 }
 $('#tCli').addEventListener('change', e => ($('#tProc').innerHTML = opcoesProcs(Number(e.target.value) || null, null)));
+function histTar() {
+  const c = est.clientes.find(x => x.id === Number($('#tCli').value)), p = est.procs.find(x => x.id === Number($('#tProc').value));
+  mostraHist('#tHist', { processo: p?.numero, cliente: c?.nome }, tarEd ? { tipo: 'tarefa', id: tarEd.id } : {});
+}
+$('#tCli').addEventListener('change', histTar); $('#tProc').addEventListener('change', histTar);
+$('#tSit').addEventListener('change', e => { $('#tConcBloco').hidden = e.target.value !== 'feito'; if (e.target.value === 'feito' && tarEd?.situacao !== 'feito') $('#tConcEm').value = localDT(new Date()); });
 $('#novaTar').addEventListener('click', () => abrirTar());
 $('#fTar').addEventListener('submit', e => {
   e.preventDefault(); const f = e.currentTarget;
@@ -892,12 +927,104 @@ $('#fTar').addEventListener('submit', e => {
     const situacao = $('#tSit').value;
     const reg = { titulo: $('#tTitulo').value.trim(), descricao: $('#tDesc').value.trim() || null, cliente_id: Number($('#tCli').value) || null,
       processo_id: Number($('#tProc').value) || null, responsavel: $('#tResp').value || null, prazo: $('#tPrazo').value || null,
-      prioridade: $('#tPri').value, situacao, concluida_em: situacao === 'feito' ? (tarEd?.concluida_em || new Date().toISOString()) : null };
+      prioridade: $('#tPri').value, situacao,
+      concluida_em: situacao === 'feito' ? new Date($('#tConcEm').value || Date.now()).toISOString() : null,
+      conclusao_comentario: situacao === 'feito' ? ($('#tConcCom').value.trim() || null) : null };
+    const concluiuAgora = situacao === 'feito' && tarEd?.situacao !== 'feito';
     const r = tarEd ? await sb.from('tarefas').update(reg).eq('id', tarEd.id) : await sb.from('tarefas').insert(reg);
     if (r.error) return erro(f, r.error);
     $('#dTar').close(); await carregar();
+    if (concluiuAgora) avisoDesfazer('Tarefa concluída. Quem acompanha a tarefa foi notificado.');
   });
 });
+
+// ---------- concluir tarefa: data, comentário e notificação ----------
+let concAlvo = null;   // { tipo: 'tarefa' | 'prazo', item }
+function abrirConcluir(item, tipo = 'tarefa') {
+  concAlvo = { tipo, item }; const f = $('#fConcluir'); f.reset(); erro(f, '');
+  const prazo = tipo === 'prazo';
+  $('#cTit').textContent = prazo ? 'Prazo cumprido' : 'Concluir tarefa';
+  $('#cEmRot').textContent = prazo ? 'Cumprido em' : 'Concluída em';
+  $('#cTarNome').textContent = prazo ? `${item.ato} · ${item.cliente}${item.processo ? ' · ' + item.processo : ''}` : item.titulo;
+  $('#cNota').textContent = prazo ? 'Quem lançou o prazo e o administrador recebem uma notificação.' : 'Quem criou a tarefa, o responsável e o administrador recebem uma notificação.';
+  $('#cEm').value = localDT(new Date()); $('#cEm').max = localDT(new Date());
+  mostraHist('#cHist', ctxDe(item, tipo), { tipo, id: item.id });
+  $('#dConcluir').showModal(); $('#cCom').focus();
+}
+$('#fConcluir').addEventListener('submit', e => {
+  e.preventDefault(); const f = e.currentTarget;
+  ocupado(f.querySelector('[type=submit]'), async () => {
+    const quando = new Date($('#cEm').value);
+    if (isNaN(quando)) return erro(f, 'Informe a data da conclusão.');
+    if (quando.getTime() > Date.now() + 60000) return erro(f, 'A data da conclusão não pode ser no futuro.');
+    const com = $('#cCom').value.trim() || null, prazo = concAlvo.tipo === 'prazo';
+    const r = prazo
+      ? await sb.from('prazos').update({ cumprido_em: quando.toISOString(), cumprimento_comentario: com }).eq('id', concAlvo.item.id)
+      : await sb.from('tarefas').update({ situacao: 'feito', concluida_em: quando.toISOString(), conclusao_comentario: com }).eq('id', concAlvo.item.id);
+    if (r.error) return erro(f, r.error);
+    $('#dConcluir').close(); await carregar();
+    avisoDesfazer(prazo ? 'Prazo cumprido e registrado. O administrador foi notificado.' : 'Tarefa concluída. Quem acompanha a tarefa foi notificado.');
+  });
+});
+
+// ---------- histórico do processo: o que já foi feito (contexto para a próxima tarefa) ----------
+function ctxDe(item, tipo) {
+  if (tipo === 'prazo') return { processo: item.processo, cliente: item.cliente };
+  const c = est.clientes.find(x => x.id === item.cliente_id), p = est.procs.find(x => x.id === item.processo_id);
+  return { processo: p?.numero, cliente: c?.nome };
+}
+function historico({ processo, cliente }, exceto = {}) {
+  const num = soDig(processo), cli = sem(cliente).trim();
+  if (num.length < 7 && cli.length < 4) return [];
+  const casa = (proc, nome) => (num.length >= 7 && soDig(proc).includes(num)) || (num.length < 7 && cli.length >= 4 && sem(nome).trim() === cli);
+  const xs = [];
+  est.prazos.filter(x => x.cumprido_em && !(exceto.tipo === 'prazo' && exceto.id === x.id) && casa(x.processo, x.cliente))
+    .forEach(x => xs.push({ quando: x.cumprido_em, tipo: 'Prazo', titulo: x.ato, quem: x.cumprido_por_nome, obs: x.cumprimento_comentario }));
+  est.tarefas.filter(t => t.situacao === 'feito' && t.concluida_em && !(exceto.tipo === 'tarefa' && exceto.id === t.id)).forEach(t => {
+    const c = est.clientes.find(k => k.id === t.cliente_id), p = est.procs.find(k => k.id === t.processo_id);
+    if (casa(p?.numero, c?.nome)) xs.push({ quando: t.concluida_em, tipo: 'Tarefa', titulo: t.titulo, quem: t.concluida_por_nome, obs: t.conclusao_comentario });
+  });
+  return xs.sort((a, b) => b.quando.localeCompare(a.quando)).slice(0, 5);
+}
+function mostraHist(sel, ctx, exceto) {
+  const xs = historico(ctx, exceto), el = $(sel);
+  el.hidden = !xs.length;
+  el.innerHTML = xs.length ? `<b class="hist-t">Já feito neste ${soDig(ctx.processo).length >= 7 ? 'processo' : 'cliente'}</b>` + xs.map(x =>
+    `<div class="hist-i"><span class="num">${dataHora(x.quando)}</span> · ${x.tipo}: ${esc(x.titulo)}${x.quem ? ` <small>(${esc(x.quem)})</small>` : ''}${x.obs ? `<p>${esc(x.obs)}</p>` : ''}</div>`).join('') : '';
+}
+
+// ---------- notificações ----------
+est.notif = [];
+async function carregarNotif() {
+  const { data, error } = await sb.from('notificacoes').select('*').order('criado_em', { ascending: false }).limit(50);
+  if (error) return console.error(error);
+  const antes = new Set(est.notif.map(n => n.id)), primeira = !est.notifCarregou;
+  est.notif = data || []; est.notifCarregou = true;
+  const naoLidas = est.notif.filter(n => !n.lida_em).length;
+  for (const b of [$('#bNotif'), $('#bNotifMov')]) { b.hidden = !naoLidas; b.textContent = naoLidas; }
+  const novas = est.notif.filter(n => !n.lida_em && !antes.has(n.id));
+  if (novas.length && (primeira || antes.size >= 0)) avisoDesfazer(novas.length === 1 ? novas[0].titulo : `Você tem ${novas.length} notificações novas.`);
+  if ($('#dNotif').open) desenhaNotif();
+}
+function desenhaNotif() {
+  $('#listaNotif').innerHTML = est.notif.length ? est.notif.map(n => `<div class="notif ${n.lida_em ? '' : 'nova'}">
+      <b>${esc(n.titulo)}</b>${n.texto ? `<p>${esc(n.texto)}</p>` : ''}<small>${dataHora(n.criado_em)}</small></div>`).join('')
+    : '<div class="vazio">Nenhuma notificação.</div>';
+  $('#notifLidas').hidden = !est.notif.some(n => !n.lida_em);
+}
+async function marcarLidas() {
+  const ids = est.notif.filter(n => !n.lida_em).map(n => n.id); if (!ids.length) return;
+  const agora = new Date().toISOString();
+  const r = await sb.from('notificacoes').update({ lida_em: agora }).in('id', ids);
+  if (r.error) return alertaTopo(traduz(r.error));
+  est.notif.forEach(n => { if (!n.lida_em) n.lida_em = agora; });
+  for (const b of [$('#bNotif'), $('#bNotifMov')]) b.hidden = true;
+}
+$('#notifLidas').addEventListener('click', async () => { await marcarLidas(); desenhaNotif(); });
+$('#dNotif').addEventListener('close', marcarLidas);
+document.addEventListener('click', e => { if (e.target.closest('[data-acao="notif"]')) { desenhaNotif(); $('#dNotif').showModal(); } });
+setInterval(() => { if (!$('#telaPainel').hidden) carregarNotif(); }, 120000);
+
 $('#tApagar').addEventListener('click', async e => {
   if (!(await confirmaDuplo(e.currentTarget, 'Apagar esta tarefa?'))) return;
   const r = await paraLixeira('tarefas', tarEd.id); if (r.error) return erro($('#fTar'), r.error);
@@ -1122,16 +1249,16 @@ function desenhaAgenda() {
   $('#agAtualizar').hidden = !lig;
   desenhaQtd();
   const h = hojeISO(), fim = somaDias(h, 30), itens = [];
-  est.prazos.filter(x => !x.cumprido_em && x.vencimento <= fim).forEach(x => itens.push({ dia: x.vencimento < h ? h : x.vencimento, hora: '', tipo: x.vencimento < h ? 'vencido' : 'prazo', titulo: x.ato, sub: [x.cliente, x.processo].filter(Boolean).join(' · ') }));
-  est.aud.filter(x => x.quando.slice(0, 10) >= h && x.quando.slice(0, 10) <= fim).forEach(x => { const d = new Date(x.quando); itens.push({ dia: x.quando.slice(0, 10), hora: d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), tipo: 'audiência', titulo: `${x.tipo} · ${x.cliente}`, sub: [x.processo, x.juizo].filter(Boolean).join(' · ') }); });
-  est.tarefas.filter(t => t.situacao !== 'feito' && t.prazo && t.prazo <= fim).forEach(t => itens.push({ dia: t.prazo < h ? h : t.prazo, hora: '', tipo: 'tarefa', titulo: t.titulo, sub: '' }));
+  est.prazos.filter(x => !x.cumprido_em && x.vencimento <= fim).forEach(x => itens.push({ dia: x.vencimento < h ? h : x.vencimento, hora: '', tipo: x.vencimento < h ? 'vencido' : 'prazo', abre: 'prazo:' + x.id, titulo: x.ato, sub: [x.cliente, x.processo].filter(Boolean).join(' · ') }));
+  est.aud.filter(x => x.quando.slice(0, 10) >= h && x.quando.slice(0, 10) <= fim).forEach(x => { const d = new Date(x.quando); itens.push({ dia: x.quando.slice(0, 10), hora: d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), tipo: 'audiência', abre: 'aud:' + x.id, titulo: `${x.tipo} · ${x.cliente}`, sub: [x.processo, x.juizo].filter(Boolean).join(' · ') }); });
+  est.tarefas.filter(t => t.situacao !== 'feito' && t.prazo && t.prazo <= fim).forEach(t => itens.push({ dia: t.prazo < h ? h : t.prazo, hora: '', tipo: 'tarefa', abre: 'tarefa:' + t.id, titulo: t.titulo, sub: '' }));
   (est.google || []).filter(e => e.dia >= h && e.dia <= fim && !jaNoPainel(e)).forEach(e => itens.push({ ...e, tipo: e.tipo === 'audiência' ? 'audiência' : 'google' }));
   itens.sort((a, b) => (a.dia + (a.hora || '00:00')).localeCompare(b.dia + (b.hora || '00:00')));
   itens.splice(est.qtd?.agenda || 20);
   const porDia = new Map(); itens.forEach(x => { if (!porDia.has(x.dia)) porDia.set(x.dia, []); porDia.get(x.dia).push(x); });
   $('#agLista').innerHTML = porDia.size ? [...porDia].map(([dia, xs]) => {
     const d = new Date(dia + 'T12:00:00'), rot = dia === h ? 'Hoje' : dia === somaDias(h, 1) ? 'Amanhã' : d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
-    return `<div class="ag-dia"><div class="ag-rot">${esc(rot)}</div><div>${xs.map(x => `<div class="ag-item t-${x.tipo.replace(/\W/g, '')}">
+    return `<div class="ag-dia"><div class="ag-rot">${esc(rot)}</div><div>${xs.map(x => `<div class="ag-item t-${x.tipo.replace(/\W/g, '')}${x.abre || x.link ? ' clicavel' : ''}"${x.abre ? ` data-abre="${x.abre}" tabindex="0" role="button" title="Abrir"` : x.link ? ` data-link="${esc(x.link)}" tabindex="0" role="button" title="Abrir no Google Agenda"` : ''}>
       <span class="ag-hora num">${esc(x.hora || '')}</span><span class="ag-tipo">${esc(x.tipo === 'google' ? 'agenda' : x.tipo)}</span>
       <div><b>${esc(x.titulo)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</div>${x.link ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">abrir</a>` : ''}</div>`).join('')}</div></div>`;
   }).join('') : '<div class="vazio">Nada nos próximos 30 dias.</div>';
@@ -1325,9 +1452,9 @@ est.concTipo = 'todas';
 const tiposConc = { todas: 'Todas', prazo: 'Prazos cumpridos', tarefa: 'Tarefas feitas', audiencia: 'Audiências realizadas', intimacao: 'Intimações tratadas', lancamento: 'Lançamentos pagos' };
 function itensConcluidos() {
   const agora = new Date().toISOString(), xs = [];
-  est.prazos.filter(x => x.cumprido_em).forEach(x => xs.push({ tipo: 'prazo', quando: x.cumprido_em, titulo: x.ato, sub: [x.cliente, x.processo, 'vencia ' + br(x.vencimento)].filter(Boolean).join(' · '), id: x.id, atraso: x.cumprido_em.slice(0, 10) > x.vencimento }));
+  est.prazos.filter(x => x.cumprido_em).forEach(x => xs.push({ tipo: 'prazo', quando: x.cumprido_em, titulo: x.ato, sub: [x.cliente, x.processo, 'vencia ' + br(x.vencimento), x.cumprido_por_nome && 'cumprido por ' + x.cumprido_por_nome].filter(Boolean).join(' · '), obs: x.cumprimento_comentario, id: x.id, atraso: x.cumprido_em.slice(0, 10) > x.vencimento }));
   est.tarefas.filter(t => t.situacao === 'feito').forEach(t => { const c = est.clientes.find(k => k.id === t.cliente_id);
-    xs.push({ tipo: 'tarefa', quando: t.concluida_em || t.criado_em, titulo: t.titulo, sub: [c?.nome, t.responsavel && nomeDe(t.responsavel)].filter(Boolean).join(' · '), id: t.id }); });
+    xs.push({ tipo: 'tarefa', quando: t.concluida_em || t.criado_em, titulo: t.titulo, sub: [c?.nome, t.concluida_por_nome ? 'concluída por ' + t.concluida_por_nome : t.responsavel && nomeDe(t.responsavel), t.concluida_em && 'às ' + dataHora(t.concluida_em).slice(-5)].filter(Boolean).join(' · '), obs: t.conclusao_comentario, id: t.id }); });
   est.aud.filter(x => x.quando < agora).forEach(x => xs.push({ tipo: 'audiencia', quando: x.quando, titulo: `${x.tipo} · ${x.cliente}`, sub: [x.processo, x.juizo].filter(Boolean).join(' · '), id: x.id }));
   est.intim.filter(x => x.situacao !== 'a analisar').forEach(x => xs.push({ tipo: 'intimacao', quando: x.disponibilizacao + 'T12:00:00', titulo: `${x.tipo || 'Comunicação'} · ${x.processo || ''}`, sub: [x.orgao, x.situacao].filter(Boolean).join(' · '), id: x.id }));
   if (est.perfil.papel === 'adm') est.lanc.filter(l => l.pago_em).forEach(l => { const c = est.clientes.find(k => k.id === l.cliente_id);
@@ -1344,7 +1471,7 @@ function desenhaConcluidas() {
   const rot = { prazo: 'prazo', tarefa: 'tarefa', audiencia: 'audiência', intimacao: 'intimação', lancamento: 'financeiro' };
   $('#listaConc').innerHTML = lista.length ? lista.slice(0, 300).map(x => `<div class="item feito-hist">
       <div class="data num">${br(x.quando)}<small>${esc(rot[x.tipo])}</small></div>
-      <div><b>${esc(x.titulo)}</b><div class="meta"><span>${esc(x.sub)}</span>${x.atraso ? '<span class="selo h">cumprido após o vencimento</span>' : ''}</div></div>
+      <div><b>${esc(x.titulo)}</b><div class="meta"><span>${esc(x.sub)}</span>${x.atraso ? '<span class="selo h">cumprido após o vencimento</span>' : ''}</div>${x.obs ? `<p class="conc-obs">${esc(x.obs)}</p>` : ''}</div>
       <div class="acoes">${x.tipo === 'prazo' ? `<button class="btn sec peq" data-cr="prazos" data-id="${x.id}">Reabrir</button>` : x.tipo === 'tarefa' ? `<button class="btn sec peq" data-cr="tarefas" data-id="${x.id}">Reabrir</button>` : ''}</div>
     </div>`).join('') : '<div class="vazio">Nada concluído neste período.</div>';
 }
@@ -1361,6 +1488,42 @@ $('#listaConc').addEventListener('click', async e => {
     await carregar();
   });
 });
+
+// ---------- copiar número de processo e ID com um clique ----------
+// Acha, em qualquer tela, números CNJ (com ou sem máscara) e "ID 123456" e põe um botão de copiar ao lado.
+const reCopia = /\b(\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}|\d{20})\b|\b(?:ID|Id)\s?(\d{6,12})\b/g;
+const PULAR = new Set(['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT', 'OPTION', 'SCRIPT', 'STYLE', 'LABEL', 'H1', 'TITLE']);
+const ICONE_COPIA = '<svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+function marcaCopiaveis(raiz) {
+  const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, { acceptNode: n => {
+    for (let e = n.parentElement; e && e !== raiz.parentElement; e = e.parentElement) if (PULAR.has(e.tagName) || e.classList.contains('copiavel') || e.id === 'avisoFlut' || e.isContentEditable) return NodeFilter.FILTER_REJECT;
+    reCopia.lastIndex = 0; return reCopia.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+  } });
+  const nos = []; while (w.nextNode()) nos.push(w.currentNode);
+  for (const n of nos) {
+    const t = n.nodeValue, frag = document.createDocumentFragment(); let ult = 0; reCopia.lastIndex = 0; let m;
+    while ((m = reCopia.exec(t))) {
+      frag.append(t.slice(ult, m.index));
+      const valor = m[1] || m[2], rot = m[1] ? 'número do processo' : 'ID';
+      const sp = document.createElement('span'); sp.className = 'copiavel';
+      sp.innerHTML = `${esc(m[0])}<button type="button" class="copia" data-copia="${esc(valor)}" aria-label="Copiar ${rot} ${esc(valor)}" title="Copiar ${rot}">${ICONE_COPIA}</button>`;
+      frag.append(sp); ult = m.index + m[0].length;
+    }
+    frag.append(t.slice(ult)); n.replaceWith(frag);
+  }
+}
+let copiaPend = null;
+new MutationObserver(() => { clearTimeout(copiaPend); copiaPend = setTimeout(() => marcaCopiaveis(document.body), 60); })
+  .observe(document.body, { childList: true, subtree: true, characterData: true });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-copia]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const v = b.dataset.copia;
+  const reserva = () => { const ta = document.createElement('textarea'); ta.value = v; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.append(ta); ta.select(); try { document.execCommand('copy'); } catch {} ta.remove(); };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(v).catch(reserva); else reserva();
+  b.classList.add('ok'); b.title = 'Copiado'; avisoDesfazer('Copiado: ' + b.dataset.copia);
+  setTimeout(() => { b.classList.remove('ok'); b.title = 'Copiar'; }, 1500);
+}, true);
 
 // ---------- saída automática por inatividade (60 min) ----------
 let ultimoUso = Date.now();
