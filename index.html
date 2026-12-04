@@ -123,6 +123,7 @@
       <button type="button" data-aba="tarefas"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/></svg><span>Tarefas</span><span class="badge" id="bTar" hidden></span></button>
       <button type="button" data-aba="audiencias"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v10M8 13h8M6 21h12M9 17h6"/></svg><span>Audiências</span></button>
       <button type="button" data-aba="clientes"><svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-3-1.8-5.3-4.5-5.9"/></svg><span>Clientes</span></button>
+      <button type="button" data-aba="metricas"><svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Métricas</span></button>
       <button type="button" data-aba="concluidas"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Concluídas</span></button>
       <button type="button" data-aba="financeiro" id="abaFin" hidden><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg><span>Financeiro</span></button>
       <button type="button" data-aba="lixeira" id="abaLixo" hidden><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><span>Lixeira</span><span class="badge" id="bLixo" hidden></span></button>
@@ -180,7 +181,7 @@
     <section data-sec="intimacoes" hidden>
       <div class="cab">
         <div><h2>Intimações</h2><p class="sub" id="djenInfo">Publicações do DJEN para a OAB 77.567/BA.</p></div>
-        <div class="dir"><button class="btn pri" type="button" id="buscarDjen">Buscar publicações</button></div>
+        <div class="dir"><button class="btn sec" type="button" id="tarFaltam" hidden>Criar as tarefas que faltam</button><button class="btn pri" type="button" id="buscarDjen">Buscar publicações</button></div>
       </div>
       <p class="aviso-topo" id="djenMsg" hidden></p>
       <div class="filtros" id="filtrosIntim"></div>
@@ -225,6 +226,20 @@
       <div class="lista" id="finLista"></div>
     </section>
 
+    <section data-sec="metricas" hidden>
+      <div class="cab">
+        <div><h2>Métricas</h2><p class="sub">Acertos e erros na gestão de prazos. Com folga: 2 ou mais dias úteis antes do vencimento.</p></div>
+        <div class="dir"><select id="mPer" aria-label="Período"><option value="30">Últimos 30 dias</option><option value="90" selected>Últimos 90 dias</option><option value="365">Último ano</option><option value="0">Tudo</option></select><select id="mPessoa" aria-label="Pessoa"></select></div>
+      </div>
+      <div class="kpis" id="mKpis"></div>
+      <div class="quadro"><div class="q-cab"><h3>Semana a semana</h3><small>prazos por resultado, últimas 12 semanas</small></div><div id="mSemanas" class="m-semanas"></div><div class="m-leg"><span class="m-c folga"></span>com folga <span class="m-c cima"></span>em cima <span class="m-c fatal"></span>no dia fatal <span class="m-c erro"></span>perdido ou registro tardio</div></div>
+      <div class="geral-grade">
+        <div class="quadro"><div class="q-cab"><h3>Por pessoa</h3><small>quem respondia pelo prazo</small></div><div id="mPessoas"></div></div>
+        <div class="quadro"><div class="q-cab"><h3>Onde mais aperta</h3><small>por tipo de ato e por juízo</small></div><div id="mOnde"></div></div>
+      </div>
+      <div class="quadro"><div class="q-cab"><h3>Erros e alertas</h3><small>registre o que aconteceu e o que muda</small></div><div id="mErros" class="lista"></div></div>
+      <div class="quadro"><div class="q-cab"><h3>Tarefas</h3><small>no período</small></div><div id="mTarefas" class="kpis"></div></div>
+    </section>
     <section data-sec="concluidas" hidden>
       <div class="cab">
         <div><h2>Concluídas</h2><p class="sub" id="concInfo">Tudo o que foi resolvido, do mais recente para o mais antigo.</p></div>
@@ -284,6 +299,7 @@
       <div class="inteira"><label id="pSuspRot"><input type="checkbox" id="pSuspensao" checked> <span id="pSuspTxt">Aplicar a suspensão de 20/12 a 20/01 (CPC, art. 220)</span></label></div>
       <div class="inteira sugestao" id="pSugestao">Escolha o marco, a data e os dias: o vencimento é calculado na hora.</div>
       <div><label for="pVenc">Vencimento <span class="nota-in">(calculado; confira e ajuste se preciso)</span></label><input id="pVenc" type="date" required></div>
+      <div><label for="pResp">Responsável pelo prazo</label><select id="pResp"></select></div>
       <div class="inteira"><label for="pObs">Observação</label><textarea id="pObs" maxlength="1000"></textarea></div>
       <div id="pCumpBloco" class="inteira grade" hidden>
         <div><label for="pCumpEm">Cumprido em</label><input id="pCumpEm" type="datetime-local"></div>
@@ -341,6 +357,7 @@
     <h2 id="dProcTit">Novo processo</h2>
     <div class="grade">
       <div><label for="qNum">Número</label><div class="com-botao"><input id="qNum" type="text" required maxlength="40" placeholder="0000000-00.0000.0.00.0000"><button class="btn sec peq" type="button" id="qBuscar" title="Preenche com os dados do DJEN e do DataJud">Buscar dados</button></div></div>
+      <div class="inteira"><label for="qEtapa">Etapa do processo</label><select id="qEtapa"><option>Pré-processual</option><option>Inicial em preparo</option><option selected>Conhecimento</option><option>Instrução</option><option>Sentença</option><option>Recurso</option><option>Cumprimento</option><option value="Encerrado">Trânsito em julgado / encerrado</option></select></div>
       <div><label for="qSit">Situação</label><select id="qSit"><option>Em andamento</option><option>Suspenso</option><option>Arquivado</option><option>Encerrado</option></select></div>
       <div class="inteira"><label for="qNat">Natureza / ação</label><input id="qNat" type="text" maxlength="200"></div>
       <div class="inteira"><label for="qJuizo">Juízo</label><input id="qJuizo" type="text" maxlength="200"></div>
@@ -401,9 +418,11 @@
       <div><label for="tCli">Cliente</label><select id="tCli"></select></div>
       <div><label for="tProc">Processo</label><div class="com-botao"><select id="tProc"></select><button class="btn sec peq" type="button" id="tNovoProc" title="Cadastrar processo para o cliente escolhido">Cadastrar</button></div></div>
       <div><label for="tResp">Responsável</label><select id="tResp"></select></div>
+      <div><label for="tRev">Revisor</label><select id="tRev"></select></div>
+      <div class="inteira"><label>Acompanham <span class="nota-in">(recebem os avisos)</span></label><div id="tPart" class="chips"></div></div>
       <div><label for="tPrazo">Fazer até</label><input id="tPrazo" type="date"></div>
       <div><label for="tPri">Prioridade</label><select id="tPri"><option>alta</option><option selected>média</option><option>baixa</option></select></div>
-      <div><label for="tSit">Situação</label><select id="tSit"><option value="a fazer">A fazer</option><option value="fazendo">Fazendo</option><option value="feito">Feito</option></select></div>
+      <div><label for="tSit">Situação</label><select id="tSit"><option value="a fazer">A fazer</option><option value="fazendo">Fazendo</option><option value="em revisão">Em revisão</option><option value="feito">Feito</option></select></div>
       <div class="inteira"><label for="tDesc">Detalhes</label><textarea id="tDesc" maxlength="1000"></textarea></div>
       <div id="tConcBloco" class="inteira grade" hidden>
         <div><label for="tConcEm">Concluída em</label><input id="tConcEm" type="datetime-local"></div>
@@ -422,6 +441,9 @@
   <dl class="det-grade" id="dtGrade"></dl>
   <div id="dtDesc" class="det-bloco"></div>
   <div id="dtConc" class="det-bloco det-conc"></div>
+  <div id="dtRev" class="det-bloco dt-rev"></div>
+  <div class="det-bloco"><b class="hist-t">Conversa da tarefa</b><div id="dtComs" class="coms"></div>
+    <div class="com-novo"><textarea id="dtCom" maxlength="2000" placeholder="Escreva um comentário. Use @nome para avisar alguém."></textarea><button class="btn pri peq" type="button" id="dtComentar">Comentar</button></div></div>
   <div id="dtHist" class="hist-ctx"></div>
   <div class="rodape det-pe"><div class="tar-sit" id="dtMov" role="group" aria-label="Situação da tarefa"></div><button class="btn sec" type="button" id="dtEditar">Editar</button></div>
 </dialog>
@@ -490,6 +512,6 @@
 </dialog>
 <div class="aviso-flut" id="avisoFlut" role="status" hidden><span id="avisoTxt"></span><button class="link" type="button" id="avisoDesfazer">Desfazer</button></div>
 
-<script type="module" src="app.js?v=20261203p"></script>
+<script type="module" src="app.js?v=20261203q"></script>
 </body>
 </html>

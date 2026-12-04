@@ -217,9 +217,9 @@ async function abrirPainel() {
   $('#telaEntrada').hidden = true; $('#telaPainel').hidden = false;
   const p = est.perfil, adm = p.papel === 'adm';
   $('#euNome').textContent = p.nome || p.email;
-  $('#euPapel').textContent = adm ? 'Administrador' : 'Membro';
+  $('#euPapel').textContent = adm ? 'Titular' : ((p.funcoes || []).join(', ') || 'Membro');
   $('#euAv').innerHTML = adm ? '<img src="img/renan-rosto.webp" alt="">' : esc(iniciais(p.nome || p.email));
-  $('#abaUsuarios').hidden = !adm; $('#abaFin').hidden = !adm; $('#abaLixo').hidden = !adm;
+  $('#abaUsuarios').hidden = !adm; $('#abaFin').hidden = !podeFin(); $('#abaLixo').hidden = !adm;
   if (adm) sb.rpc('limpa_lixeira').then(() => {}, () => {});
   if (!est.feriados) est.feriados = await fetch('feriados.json').then(r => r.json()).catch(() => ({}));
   await carregar();
@@ -227,6 +227,7 @@ async function abrirPainel() {
 
 async function carregar() {
   const adm = est.perfil.papel === 'adm';
+  { const eq = await sb.rpc('equipe'); est.equipe = eq.data || []; }
   const [p, i, a, u, c, pr, t, l] = await Promise.all([
     sb.from('prazos').select('*').is('apagado_em', null).order('vencimento'),
     sb.from('intimacoes').select('*').is('apagado_em', null).order('disponibilizacao', { ascending: false }).limit(400),
@@ -235,13 +236,13 @@ async function carregar() {
     sb.from('clientes').select('*').is('apagado_em', null).order('nome'),
     sb.from('processos').select('*').is('apagado_em', null).order('numero'),
     sb.from('tarefas').select('*').is('apagado_em', null).order('criado_em'),
-    adm ? sb.from('lancamentos').select('*').is('apagado_em', null).order('vencimento') : Promise.resolve({ data: [] }),
+    podeFin() ? sb.from('lancamentos').select('*').is('apagado_em', null).order('vencimento') : Promise.resolve({ data: [] }),
   ]);
   for (const r of [p, i, a, u, c, pr, t, l]) if (r.error) console.error(r.error);
   est.prazos = p.data || []; est.intim = i.data || []; est.aud = a.data || []; est.perfis = u.data || [];
   if (gLigado()) await lerGoogle();
   est.clientes = c.data || []; est.procs = pr.data || []; est.tarefas = t.data || []; est.lanc = l.data || [];
-  desenhaPrazos(); desenhaIntim(); desenhaAud(); desenhaUsuarios(); desenhaClientes(); desenhaTarefas(); desenhaFinanceiro(); desenhaAgenda(); desenhaConcluidas(); desenhaGeral();
+  desenhaPrazos(); desenhaIntim(); desenhaAud(); desenhaUsuarios(); desenhaClientes(); desenhaTarefas(); desenhaFinanceiro(); desenhaAgenda(); desenhaConcluidas(); desenhaGeral(); desenhaMetricas();
   if (adm) carregarLixeira();
   carregarNotif();
 }
@@ -347,6 +348,7 @@ function abrirPrazo(x = null, intim = null, base = null) {
   $('#pCliente').value = v.cliente || (intim ? (intim.partes || '').split(';')[0] : '');
   $('#pProcesso').value = v.processo || intim?.processo || '';
   $('#pAto').value = v.ato || '';
+  $('#pResp').innerHTML = '<option value="">Ninguém</option>' + pessoas().map(p => `<option value="${p.id}"${p.id === (x ? x.responsavel : est.perfil.id) ? ' selected' : ''}>${esc(p.nome || p.email)}</option>`).join('');
   $('#pJuizo').value = v.juizo || intim?.orgao || '';
   $('#pInicio').value = v.inicio || intim?.disponibilizacao || '';
   $('#pDias').value = v.dias || '';
@@ -446,7 +448,7 @@ $('#fPrazo').addEventListener('submit', e => {
     const reg = {
       cliente: $('#pCliente').value.trim(), processo: $('#pProcesso').value.trim() || null, ato: $('#pAto').value.trim(),
       juizo: $('#pJuizo').value.trim() || null, inicio: $('#pInicio').value || null, marco: $('#pMarco').value, ramo: $('#pRamo').value, sistema: $('#pSistema').value || null, ref_autos: $('#pRef').value.trim() || null, dias: Number($('#pDias').value) || null,
-      contagem: $('#pContagem').value, vencimento: $('#pVenc').value, observacao: $('#pObs').value.trim() || null,
+      contagem: $('#pContagem').value, vencimento: $('#pVenc').value, observacao: $('#pObs').value.trim() || null, responsavel: $('#pResp').value || null,
     };
     if (editando?.cumprido_em) { reg.cumprido_em = new Date($('#pCumpEm').value || editando.cumprido_em).toISOString(); reg.cumprimento_comentario = $('#pCumpCom').value.trim() || null; }
     let r;
@@ -466,13 +468,17 @@ function desenhaIntim() {
   $('#bIntim').hidden = !n; $('#bIntim').textContent = n;
   $('#filtrosIntim').innerHTML = Object.keys(nomesI).map(k =>
     `<button type="button" data-fi="${k}" aria-pressed="${est.filtroI === k}">${nomesI[k]}<span class="n num">${k === 'todas' ? est.intim.length : est.intim.filter(x => x.situacao === k).length}</span></button>`).join('');
+  const faltam = est.intim.filter(x => !tarDaIntim(x)).length;
+  $('#tarFaltam').hidden = !faltam; $('#tarFaltam').textContent = `Criar as tarefas que faltam (${faltam})`;
   const lista = est.intim.filter(x => est.filtroI === 'todas' || x.situacao === est.filtroI);
   $('#listaIntim').innerHTML = lista.length ? lista.map(x => `<div class="item">
       <div class="data num">${br(x.disponibilizacao)}<small>${esc(x.tribunal || x.origem)}</small></div>
       <div><b>${esc(x.tipo || 'Comunicação')} · <span class="num">${esc(x.processo || '')}</span></b>
-        <div class="meta"><span>${esc(x.orgao || '')}</span>${x.partes ? `<span>${esc(x.partes)}</span>` : ''}<span class="selo ${x.situacao === 'a analisar' ? 'h' : 'o'}">${esc(x.situacao)}</span></div></div>
+        <div class="meta"><span>${esc(x.orgao || '')}</span>${x.partes ? `<span>${esc(x.partes)}</span>` : ''}<span class="selo ${x.situacao === 'a analisar' ? 'h' : 'o'}">${esc(x.situacao)}</span>${x.assumido_por ? `<span class="selo o">em análise por ${esc(nomeDe(x.assumido_por))}</span>` : ''}</div></div>
       <div class="acoes">
         ${x.situacao === 'a analisar' ? `<button class="btn pri peq" data-i="lancar" data-id="${x.id}">Lançar prazo</button><button class="btn sec peq" data-i="sem" data-id="${x.id}">Sem providência</button>` : `<button class="btn sec peq" data-i="voltar" data-id="${x.id}">Voltar para análise</button>`}
+        ${x.situacao === 'a analisar' && x.assumido_por !== est.perfil.id ? `<button class="btn sec peq" data-i="assumir" data-id="${x.id}">Assumir</button>` : ''}
+        ${tarDaIntim(x) ? `<button class="btn sec peq" data-i="vertar" data-id="${x.id}">Ver tarefa</button>` : `<button class="btn sec peq" data-i="criartar" data-id="${x.id}">Criar tarefa</button>`}
       </div>
       <details><summary>Ler o texto</summary><p>${esc(x.texto || '')}</p></details>
     </div>`).join('') : '<div class="vazio">Nenhuma intimação nesta lista.</div>';
@@ -482,6 +488,9 @@ $('#listaIntim').addEventListener('click', async e => {
   const b = e.target.closest('[data-i]'); if (!b) return;
   const id = Number(b.dataset.id), x = est.intim.find(i => i.id === id);
   if (b.dataset.i === 'lancar') return abrirPrazo(null, x);
+  if (b.dataset.i === 'vertar') return abrirDetalheTar(tarDaIntim(x));
+  if (b.dataset.i === 'assumir') return ocupado(b, async () => { const r = await sb.from('intimacoes').update({ assumido_por: est.perfil.id }).eq('id', id); if (r.error) alertaTopo(traduz(r.error)); await carregar(); });
+  if (b.dataset.i === 'criartar') return ocupado(b, async () => { const r = await sb.rpc('intimacao_tarefa_criar', { p_id: id }); if (r.error) alertaTopo(traduz(r.error)); await carregar(); });
   await ocupado(b, async () => {
     const situacao = b.dataset.i === 'sem' ? 'sem providência' : 'a analisar';
     const r = await sb.from('intimacoes').update({ situacao }).eq('id', id);
@@ -568,7 +577,7 @@ function desenhaUsuarios() {
   $('#listaPend').innerHTML = pend.length ? pend.map(p => pessoa(p,
     `${p.email_confirmado ? `<button class="btn ok peq" data-u="aprovar" data-id="${p.id}">Aprovar</button>` : ''}<button class="btn nao peq" data-u="remover" data-id="${p.id}">Recusar</button>`)).join('')
     : '<div class="vazio">Nenhum pedido de acesso.</div>';
-  $('#listaMembros').innerHTML = membros.map(p => pessoa(p, p.papel === 'adm' ? '' : `<button class="btn nao peq" data-u="remover" data-id="${p.id}">Remover acesso</button>`)).join('');
+  $('#listaMembros').innerHTML = membros.map(p => pessoa(p, p.papel === 'adm' ? '<span class="selo o">titular</span>' : `<div class="chips" data-funcoes="${p.id}">${FUNCOES.map(f => `<label><input type="checkbox" value="${f}"${(p.funcoes || []).includes(f) ? ' checked' : ''}> ${f}</label>`).join('')}</div><button class="btn nao peq" data-u="remover" data-id="${p.id}">Remover acesso</button>`)).join('');
 }
 $('#telaPainel').addEventListener('click', async e => {
   const b = e.target.closest('[data-u]'); if (!b) return;
@@ -623,7 +632,7 @@ function cartaoProc(p, lig, adm) {
     aa.map(x => `<span class="selo o">${esc(x.tipo)} · ${new Date(x.quando).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>`).join(' ');
   return `<div class="proc"><span class="n">${esc(p.numero)}</span>
     <span>${p.situacao !== 'Em andamento' ? `<span class="selo o">${esc(p.situacao)}</span> ` : ''}<button class="link" type="button" data-pr="editar" data-id="${p.id}">editar</button> · <button class="link" type="button" data-pr="prazo" data-id="${p.id}">prazo</button>${adm ? ` · <button class="link" type="button" data-pr="apagar" data-id="${p.id}">apagar</button>` : ''}</span>
-    ${meta ? `<div class="meta">${meta}</div>` : ''}
+    ${meta ? `<div class="meta">${meta}</div>` : ''}${trilhaProc(p)}
     ${p.contexto ? `<div class="meta">${esc(p.contexto)}</div>` : ''}
     ${pp.length || aa.length ? `<div class="ligados">${ligados}</div>` : ''}
   </div>`;
@@ -696,7 +705,7 @@ function abrirProc(cliente, p = null) {
   procCli = cliente; procEd = p; procDaTarefa = false; const f = $('#fProc'); f.reset(); erro(f, ''); $('#qMsg').hidden = true;
   $('#dProcTit').textContent = (p ? 'Editar processo' : 'Novo processo') + ' · ' + cliente.nome;
   if (p) {
-    $('#qNum').value = p.numero; $('#qSit').value = p.situacao; $('#qNat').value = p.natureza || '';
+    $('#qNum').value = p.numero; $('#qSit').value = p.situacao; $('#qEtapa').value = p.etapa || 'Conhecimento'; $('#qNat').value = p.natureza || '';
     $('#qJuizo').value = p.juizo || ''; $('#qParte').value = p.parte_contraria || ''; $('#qCtx').value = p.contexto || '';
   }
   $('#dProc').showModal();
@@ -719,7 +728,7 @@ $('#fProc').addEventListener('submit', e => {
   e.preventDefault(); const f = e.currentTarget;
   ocupado(f.querySelector('[type=submit]'), async () => {
     const reg = {
-      numero: $('#qNum').value.trim(), situacao: $('#qSit').value, natureza: $('#qNat').value.trim() || null,
+      numero: $('#qNum').value.trim(), situacao: $('#qSit').value, etapa: $('#qEtapa').value, natureza: $('#qNat').value.trim() || null,
       juizo: $('#qJuizo').value.trim() || null, parte_contraria: $('#qParte').value.trim() || null, contexto: $('#qCtx').value.trim() || null,
     };
     if (djOk.has(soDig(reg.numero))) reg.datajud_em = new Date().toISOString();
@@ -896,17 +905,20 @@ $('#resultadosBusca').addEventListener('click', e => {
 });
 
 // ---------- tarefas (quadro a fazer / fazendo / feito) ----------
-const colunas = [['a fazer', 'A fazer'], ['fazendo', 'Fazendo'], ['feito', 'Feito']];
+const colunas = [['a fazer', 'A fazer'], ['fazendo', 'Fazendo'], ['em revisão', 'Em revisão'], ['feito', 'Feito']];
 est.filtroT = 'todas'; est.buscaT = '';
-const nomeDe = id => { const p = est.perfis.find(x => x.id === id) || (est.perfil.id === id ? est.perfil : null); return p ? (p.nome || p.email) : ''; };
-const pessoas = () => (est.perfil.papel === 'adm' ? est.perfis.filter(p => p.aprovado) : [est.perfil]);
+const nomeDe = id => { const p = (est.equipe || []).find(x => x.id === id) || est.perfis.find(x => x.id === id) || (est.perfil.id === id ? est.perfil : null); return p ? (p.nome || p.email) : ''; };
+const pessoas = () => (est.equipe?.length ? est.equipe : [est.perfil]);
 const filtrosT = {
   todas: () => true,
   minhas: t => t.responsavel === est.perfil.id,
+  fila: t => !t.responsavel && t.situacao !== 'feito',
+  acompanho: t => (t.participantes || []).includes(est.perfil.id),
+  revisar: t => t.situacao === 'em revisão' && (t.revisor === est.perfil.id || (!t.revisor && est.perfil.papel === 'adm')),
   alta: t => t.prioridade === 'alta',
   atrasadas: t => t.situacao !== 'feito' && t.prazo && t.prazo < hojeISO(),
 };
-const nomesT = { todas: 'Todas', minhas: 'Minhas', alta: 'Prioridade alta', atrasadas: 'Atrasadas' };
+const nomesT = { todas: 'Todas', minhas: 'Minhas', fila: 'Fila (sem responsável)', acompanho: 'Acompanho', revisar: 'Para eu revisar', alta: 'Prioridade alta', atrasadas: 'Atrasadas' };
 const ordemPri = { alta: 0, 'média': 1, baixa: 2 };
 
 function desenhaTarefas() {
@@ -983,7 +995,7 @@ let tarDet = null;
 function abrirDetalheTar(t) {
   if (!t) return; tarDet = t;
   const c = est.clientes.find(x => x.id === t.cliente_id), p = est.procs.find(x => x.id === t.processo_id), h = hojeISO();
-  const rotSit = { 'a fazer': 'A fazer', fazendo: 'Fazendo', feito: 'Feito' };
+  const rotSit = { 'a fazer': 'A fazer', fazendo: 'Fazendo', 'em revisão': 'Em revisão', feito: 'Feito' };
   $('#dtSit').textContent = rotSit[t.situacao] + ' · prioridade ' + t.prioridade;
   $('#dtSit').className = 'det-sit pri-' + (t.prioridade === 'média' ? 'media' : t.prioridade);
   $('#dtTit').textContent = t.titulo;
@@ -992,7 +1004,9 @@ function abrirDetalheTar(t) {
   const linhas = [
     ['Cliente', c ? esc(c.nome) : '—'],
     ['Processo', p ? `<span class="num">${esc(p.numero)}</span>${p.natureza ? ' · ' + esc(p.natureza) : ''}${p.juizo ? '<br><small>' + esc(p.juizo) + '</small>' : ''}` : '—'],
-    ['Responsável', t.responsavel ? esc(nomeDe(t.responsavel) || 'membro da equipe') : 'ninguém'],
+    ['Responsável', t.responsavel ? esc(nomeDe(t.responsavel) || 'membro da equipe') : 'ninguém (fila)'],
+    ['Revisor', t.revisor ? esc(nomeDe(t.revisor)) : 'titular'],
+    ['Acompanham', (t.participantes || []).map(nomeDe).filter(Boolean).map(esc).join(', ') || 'ninguém'],
     ['Fazer até', esc(prazoTxt)],
     ['Criada em', `${t.criado_em ? dataHora(t.criado_em) : '—'}${t.criado_por && nomeDe(t.criado_por) ? ' por ' + esc(nomeDe(t.criado_por)) : ''}`],
   ];
@@ -1002,6 +1016,7 @@ function abrirDetalheTar(t) {
   $('#dtConc').hidden = t.situacao !== 'feito';
   $('#dtConc').innerHTML = t.situacao === 'feito' ? `<b class="hist-t">Conclusão</b><p><b>${t.concluida_em ? dataHora(t.concluida_em) : 'data não registrada'}</b>${t.concluida_por_nome ? ' por ' + esc(t.concluida_por_nome) : ''}</p>${t.conclusao_comentario ? `<p>${esc(t.conclusao_comentario)}</p>` : '<p class="nota-in">Sem registro do que foi feito.</p>'}` : '';
   mostraHist('#dtHist', { processo: p?.numero, cliente: c?.nome }, { tipo: 'tarefa', id: t.id });
+  desenhaRevisao(t); carregarComs(t);
   $('#dtMov').innerHTML = colunas.map(([s, r]) => `<button type="button" data-dmv="${s}" aria-pressed="${s === t.situacao}"${s === t.situacao ? ' disabled' : ''}>${r}</button>`).join('');
   if (!$('#dTarDet').open) $('#dTarDet').showModal();
 }
@@ -1024,6 +1039,8 @@ function abrirTar(t = null, base = {}) {
   $('#tCli').innerHTML = opcoesClientes(v.cliente_id || null);
   $('#tProc').innerHTML = opcoesProcs(v.cliente_id || null, v.processo_id || null);
   $('#tResp').innerHTML = '<option value="">Ninguém</option>' + pessoas().map(p => `<option value="${p.id}"${p.id === (t ? t.responsavel : est.perfil.id) ? ' selected' : ''}>${esc(p.nome || p.email)}</option>`).join('');
+  $('#tRev').innerHTML = '<option value="">Titular (padrão)</option>' + pessoas().map(p => `<option value="${p.id}"${p.id === v.revisor ? ' selected' : ''}>${esc(p.nome || p.email)}</option>`).join('');
+  $('#tPart').innerHTML = pessoas().map(p => `<label><input type="checkbox" value="${p.id}"${(v.participantes || []).includes(p.id) ? ' checked' : ''}> ${esc(p.nome || p.email)}</label>`).join('');
   $('#tTitulo').value = v.titulo || ''; $('#tDesc').value = v.descricao || ''; $('#tPrazo').value = v.prazo || '';
   $('#tPri').value = v.prioridade || 'média'; $('#tSit').value = v.situacao || 'a fazer';
   $('#tConcEm').value = localDT(v.concluida_em || new Date()); $('#tConcEm').max = localDT(new Date());
@@ -1049,7 +1066,8 @@ $('#fTar').addEventListener('submit', e => {
     const reg = { titulo: $('#tTitulo').value.trim(), descricao: $('#tDesc').value.trim() || null, cliente_id: Number($('#tCli').value) || null,
       processo_id: Number($('#tProc').value) || null, responsavel: $('#tResp').value || null, prazo: $('#tPrazo').value || null,
       ...(tarEd && ($('#tPrazo').value || null) !== tarEd.prazo ? { prazo_original: null } : {}),
-      prioridade: $('#tPri').value, situacao,
+      prioridade: $('#tPri').value, situacao, revisor: $('#tRev').value || null,
+      participantes: $$('#tPart input:checked').map(i => i.value),
       concluida_em: situacao === 'feito' ? new Date($('#tConcEm').value || Date.now()).toISOString() : null,
       conclusao_comentario: situacao === 'feito' ? ($('#tConcCom').value.trim() || null) : null };
     const concluiuAgora = situacao === 'feito' && tarEd?.situacao !== 'feito';
@@ -1190,7 +1208,7 @@ const noPer = l => {
 const sitL = l => (l.pago_em ? 'pago' : l.vencimento < hojeISO() ? 'vencido' : 'em aberto');
 
 function desenhaFinanceiro() {
-  if (est.perfil.papel !== 'adm') return;
+  if (!podeFin()) return;
   const L = est.lanc, agora = mesDe(hojeISO());
   const doMes = L.filter(l => l.pago_em && mesDe(l.pago_em) === agora);
   const receb = doMes.filter(l => l.tipo === 'receita').reduce((s, l) => s + Number(l.valor), 0);
@@ -1792,3 +1810,170 @@ $('#qBuscar').addEventListener('click', e => ocupado(e.currentTarget, async () =
 }));
 
 const djOk = new Set();  // números que o DataJud já respondeu nesta sessão (a rotina só volta a eles depois de 2 h)
+
+// intimações e tarefas (03/12/2026): a tarefa ligada à intimação; criar as que faltam de uma vez
+function tarDaIntim(x) { return est.tarefas.find(t => t.intimacao_id === x.id); }
+$('#tarFaltam').addEventListener('click', e => ocupado(e.currentTarget, async () => {
+  const xs = est.intim.filter(x => !tarDaIntim(x)); let erros = 0;
+  for (const x of xs) { const r = await sb.rpc('intimacao_tarefa_criar', { p_id: x.id }); if (r.error) erros++; }
+  if (erros) alertaTopo(`${erros} tarefa(s) não foram criadas. Tente de novo.`);
+  await carregar();
+}));
+
+// ================= gestão em equipe e métricas (03/12/2026) =================
+const FUNCOES = ['advogado', 'assistente', 'secretaria', 'financeiro'];
+function podeFin() { const p = est.perfil; return p?.papel === 'adm' || (p?.funcoes || []).includes('financeiro'); }
+$('#listaMembros').addEventListener('change', async e => {
+  const box = e.target.closest('[data-funcoes]'); if (!box) return;
+  const funcoes = [...box.querySelectorAll('input:checked')].map(i => i.value);
+  const r = await sb.from('perfis').update({ funcoes }).eq('id', box.dataset.funcoes);
+  if (r.error) { alertaTopo(traduz(r.error)); await carregar(); }
+});
+
+// revisão: enviar, aprovar, devolver
+function desenhaRevisao(t) {
+  const eu = est.perfil.id, adm = est.perfil.papel === 'adm', souRev = t.revisor === eu || (!t.revisor && adm);
+  let h = '';
+  if (t.situacao === 'a fazer' || t.situacao === 'fazendo') h = '<button class="btn sec peq" type="button" data-rev="enviar">Enviar para revisão</button><small class="nota-in">avisa o revisor (o titular, se ninguém foi escolhido)</small>';
+  else if (t.situacao === 'em revisão') h = souRev
+    ? '<button class="btn ok peq" type="button" data-rev="aprovar">Aprovar</button><button class="btn sec peq" type="button" data-rev="aprovar-prot">Aprovar e gerar "Protocolar"</button><button class="btn nao peq" type="button" data-rev="devolver">Devolver com comentário</button>'
+    : `<small class="nota-in">Aguardando a revisão de ${esc(t.revisor ? nomeDe(t.revisor) : 'titular')}.</small>`;
+  $('#dtRev').innerHTML = h; $('#dtRev').hidden = !h;
+}
+$('#dtRev').addEventListener('click', e => {
+  const b = e.target.closest('[data-rev]'); if (!b || !tarDet) return;
+  const t = tarDet, acao = b.dataset.rev;
+  ocupado(b, async () => {
+    let r;
+    if (acao === 'enviar') r = await sb.from('tarefas').update({ situacao: 'em revisão' }).eq('id', t.id);
+    if (acao === 'devolver') {
+      const txt = $('#dtCom').value.trim();
+      if (!txt) { $('#dtCom').focus(); $('#dtCom').placeholder = 'Escreva aqui o que precisa ser ajustado e clique em Devolver de novo.'; return; }
+      if (!(await comentar(t, txt))) return;
+      r = await sb.from('tarefas').update({ situacao: 'fazendo' }).eq('id', t.id);
+    }
+    if (acao === 'aprovar' || acao === 'aprovar-prot') {
+      r = await sb.from('tarefas').update({ situacao: 'feito', concluida_em: new Date().toISOString(), conclusao_comentario: 'Aprovada na revisão por ' + (est.perfil.nome || est.perfil.email) + '.' }).eq('id', t.id);
+      if (!r.error && acao === 'aprovar-prot') r = await sb.from('tarefas').insert({ titulo: ('Protocolar: ' + t.titulo.replace(/^(Redigir|Minutar|Fazer)\s*:?\s*/i, '')).slice(0, 160), cliente_id: t.cliente_id, processo_id: t.processo_id, responsavel: t.responsavel, prazo: hojeISO(), prioridade: 'alta', participantes: t.participantes || [] });
+    }
+    if (r?.error) return alertaTopo(traduz(r.error));
+    await carregar(); const nova = est.tarefas.find(x => x.id === t.id); if (nova) abrirDetalheTar(nova);
+  });
+});
+
+// conversa da tarefa com @menção
+async function carregarComs(t) {
+  $('#dtComs').innerHTML = '<p class="nota-in">Carregando...</p>';
+  const r = await sb.from('tarefa_comentarios').select('*').eq('tarefa_id', t.id).order('criado_em');
+  if (tarDet?.id !== t.id) return;
+  const xs = r.data || [];
+  $('#dtComs').innerHTML = xs.length ? xs.map(c => `<div class="com"><b>${esc(nomeDe(c.autor) || 'alguém')}</b> <small>${dataHora(c.criado_em)}</small><p>${esc(c.texto).replace(/@([\p{L}]+)/gu, '<mark>@$1</mark>')}</p></div>`).join('')
+    : '<p class="nota-in">Nenhum comentário ainda.</p>';
+}
+function mencoesDe(txt) {
+  const nomes = [...txt.matchAll(/@([\p{L}]+)/gu)].map(m => sem(m[1]));
+  return pessoas().filter(p => nomes.some(n => sem(p.nome || '').split(/\s+/).includes(n) || sem(p.email || '').startsWith(n))).map(p => p.id);
+}
+async function comentar(t, txt) {
+  const r = await sb.from('tarefa_comentarios').insert({ tarefa_id: t.id, texto: txt, mencoes: mencoesDe(txt) });
+  if (r.error) { alertaTopo(traduz(r.error)); return false; }
+  $('#dtCom').value = ''; await carregarComs(t); return true;
+}
+$('#dtComentar').addEventListener('click', e => { const txt = $('#dtCom').value.trim(); if (txt && tarDet) ocupado(e.currentTarget, () => comentar(tarDet, txt)); });
+
+// acompanhamento do processo até o trânsito em julgado
+const ETAPAS = ['Pré-processual', 'Inicial em preparo', 'Conhecimento', 'Instrução', 'Sentença', 'Recurso', 'Cumprimento', 'Encerrado'];
+const PROXIMA = {
+  'Pré-processual': 'Reunir documentos, tentar solução extrajudicial e preparar a inicial.',
+  'Inicial em preparo': 'Redigir, revisar e protocolar a inicial; avisar o cliente do protocolo.',
+  'Conhecimento': 'Acompanhar citação e contestação; preparar réplica e audiência.',
+  'Instrução': 'Preparar a instrução: testemunhas, oitiva da parte, provas e memoriais.',
+  'Sentença': 'Ler a sentença, explicar ao cliente e decidir sobre embargos ou recurso.',
+  'Recurso': 'Acompanhar o julgamento: contrarrazões, pauta, sustentação e embargos do acórdão.',
+  'Cumprimento': 'Cobrar o pagamento: intimação, penhora, alvará, repasse ao cliente e êxito.',
+  'Encerrado': 'Trânsito em julgado certificado; êxito cobrado, repasse feito e caso arquivado.',
+};
+function trilhaProc(p) {
+  const i = Math.max(0, ETAPAS.indexOf(p.etapa || 'Conhecimento'));
+  return `<div class="trilha" title="Etapa: ${esc(ETAPAS[i])}">${ETAPAS.map((e, k) => `<span class="${k < i ? 'ok' : k === i ? 'agora' : ''}">${k === 7 ? 'Trânsito' : esc(e)}</span>`).join('')}</div>
+    <small class="trilha-prox">Próxima providência: ${esc(PROXIMA[ETAPAS[i]])}</small>`;
+}
+
+// ---------- métricas de prazos ----------
+function diasUteisEntre(a, b) { // dias úteis (seg a sex) de a até b; negativo se b < a
+  if (!a || !b) return null; let x = new Date(a + 'T12:00:00Z'), y = new Date(b + 'T12:00:00Z'), s = 1;
+  if (y < x) { [x, y] = [y, x]; s = -1; } let n = 0;
+  while (x < y) { x.setUTCDate(x.getUTCDate() + 1); const w = x.getUTCDay(); if (w && w !== 6) n++; }
+  return n * s;
+}
+const diaLocal = ts => { const c = new Date(ts); c.setMinutes(c.getMinutes() - c.getTimezoneOffset()); return c.toISOString().slice(0, 10); };
+function classePrazo(x) {
+  if (!x.cumprido_em) return x.vencimento < hojeISO() ? 'perdido' : null;
+  const ci = diaLocal(x.cumprido_em);
+  if (ci > x.vencimento) return 'tardio';
+  const folga = diasUteisEntre(ci, x.vencimento);
+  return folga >= 2 ? 'folga' : folga >= 1 ? 'cima' : 'fatal';
+}
+const ROT_C = { folga: 'Com folga', cima: 'Em cima', fatal: 'No dia fatal', perdido: 'Perdido', tardio: 'Registro tardio' };
+const CAUSAS = ['intimação vista tarde', 'cálculo errado', 'falta de documento do cliente', 'sistema fora do ar', 'sobrecarga', 'outro'];
+function desenhaMetricas() {
+  const per = Number($('#mPer').value), adm = est.perfil.papel === 'adm';
+  $('#mPessoa').hidden = !adm;
+  if (adm && !$('#mPessoa').options.length) $('#mPessoa').innerHTML = '<option value="">Toda a equipe</option>' + pessoas().map(p => `<option value="${p.id}">${esc(p.nome || p.email)}</option>`).join('');
+  const pes = adm ? $('#mPessoa').value : '';
+  const h = hojeISO(), desde = per ? somaDias(h, -per) : '0000';
+  const quem = x => x.responsavel || x.cumprido_por || x.criado_por;
+  const base = est.prazos.filter(x => (x.vencimento >= desde && x.vencimento <= h) || (x.cumprido_em && diaLocal(x.cumprido_em) >= desde))
+    .filter(x => !pes || quem(x) === pes).map(x => ({ ...x, cl: classePrazo(x) })).filter(x => x.cl);
+  const n = k => base.filter(x => x.cl === k).length, tot = base.length;
+  const acerto = tot ? Math.round(100 * (n('folga') + n('cima')) / tot) : 0;
+  const ant = base.filter(x => x.cumprido_em && x.cl !== 'tardio').map(x => diasUteisEntre(diaLocal(x.cumprido_em), x.vencimento));
+  const lanc = est.prazos.filter(x => x.intimacao_id && x.criado_em && diaLocal(x.criado_em) >= desde).map(x => { const i = est.intim.find(y => y.id === x.intimacao_id); return i ? diasUteisEntre(i.disponibilizacao, diaLocal(x.criado_em)) : null; }).filter(v => v !== null);
+  const med = a => a.length ? (a.reduce((s, v) => s + v, 0) / a.length).toFixed(1).replace('.', ',') : '–';
+  const parada = est.intim.filter(i => i.situacao === 'a analisar' && i.criado_em && (Date.now() - new Date(i.criado_em)) > 864e5).length;
+  $('#mKpis').innerHTML = [
+    [tot ? acerto + '%' : '–', 'taxa de acerto (com folga + em cima)', !tot ? '' : acerto >= 90 ? 'ok' : acerto >= 75 ? 'h' : 'v'],
+    [n('perdido'), 'prazos perdidos', n('perdido') ? 'v' : 'ok'],
+    [n('tardio'), 'registros tardios', n('tardio') ? 'v' : 'ok'],
+    [n('fatal'), 'cumpridos no dia fatal', n('fatal') ? 'h' : 'ok'],
+    [med(ant), 'dias úteis de antecedência (média)', ''],
+    [med(lanc), 'dias úteis da intimação ao lançamento (meta: até 1)', ''],
+    [parada, 'intimações paradas há mais de 1 dia', parada ? 'v' : 'ok'],
+  ].map(([v, t, c]) => `<div class="kpi m-${c}"><b class="num">${v}</b><span>${t}</span></div>`).join('');
+  // semana a semana
+  const semanas = []; for (let k = 11; k >= 0; k--) { const ini = somaDias(semanaDe(h), -7 * k); semanas.push([ini, somaDias(ini, 6)]); }
+  const naSem = (a, b) => base.filter(x => x.vencimento >= a && x.vencimento <= b);
+  const max = Math.max(1, ...semanas.map(([a, b]) => naSem(a, b).length));
+  $('#mSemanas').innerHTML = semanas.map(([a, b]) => { const xs = naSem(a, b), c = ks => xs.filter(x => ks.includes(x.cl)).length;
+    return `<div class="m-sem" title="Semana de ${br(a)}: ${xs.length} prazo(s)"><div class="m-pilha" style="height:${Math.round(100 * xs.length / max)}%">${[['erro', ['perdido', 'tardio']], ['fatal', ['fatal']], ['cima', ['cima']], ['folga', ['folga']]].map(([cls, ks]) => c(ks) ? `<i class="m-c ${cls}" style="flex:${c(ks)}"></i>` : '').join('')}</div><small>${br(a).slice(0, 5)}</small></div>`; }).join('');
+  // por pessoa
+  const ids = [...new Set(base.map(quem))];
+  $('#mPessoas').innerHTML = ids.length ? '<table class="m-tab"><tr><th>Pessoa</th><th>Prazos</th><th>Acerto</th><th>Antecedência</th><th>Erros</th></tr>' + ids.map(id => { const xs = base.filter(x => quem(x) === id), ok = xs.filter(x => ['folga', 'cima'].includes(x.cl)).length;
+    const an = xs.filter(x => x.cumprido_em && x.cl !== 'tardio').map(x => diasUteisEntre(diaLocal(x.cumprido_em), x.vencimento));
+    return `<tr><td>${esc(nomeDe(id) || '—')}</td><td class="num">${xs.length}</td><td class="num">${Math.round(100 * ok / xs.length)}%</td><td class="num">${med(an)}</td><td class="num">${xs.filter(x => ['perdido', 'tardio'].includes(x.cl)).length}</td></tr>`; }).join('') + '</table>' : '<p class="nota-in">Sem prazos no período.</p>';
+  // onde mais aperta
+  const pior = campo => { const g = {}; base.forEach(x => { const k = (x[campo] || '—').slice(0, 60); g[k] ??= { t: 0, r: 0 }; g[k].t++; if (x.cl !== 'folga') g[k].r++; });
+    return Object.entries(g).filter(([, v]) => v.r).sort((a, b) => b[1].r / b[1].t - a[1].r / a[1].t || b[1].r - a[1].r).slice(0, 5); };
+  const linhas = (tit, xs) => `<b class="hist-t">${tit}</b>` + (xs.length ? '<table class="m-tab">' + xs.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${v.r} de ${v.t} sem folga</td></tr>`).join('') + '</table>' : '<p class="nota-in">Tudo com folga.</p>');
+  $('#mOnde').innerHTML = linhas('Por ato', pior('ato')) + linhas('Por juízo', pior('juizo'));
+  // erros e alertas, com causa e lição
+  const erros = base.filter(x => ['perdido', 'tardio', 'fatal'].includes(x.cl)).sort((a, b) => b.vencimento.localeCompare(a.vencimento));
+  $('#mErros').innerHTML = erros.length ? erros.map(x => `<div class="item m-erro" data-mp="${x.id}">
+      <div class="data num">${br(x.vencimento)}<small>${ROT_C[x.cl]}</small></div>
+      <div><b>${esc(x.ato)} · ${esc(x.cliente)}</b><div class="meta"><span class="num">${esc(x.processo || '')}</span><span>${esc(nomeDe(quem(x)) || '')}</span></div>
+        <div class="m-ficha"><select data-mc aria-label="O que aconteceu"><option value="">O que aconteceu?</option>${CAUSAS.map(c => `<option${c === x.causa ? ' selected' : ''}>${c}</option>`).join('')}</select>
+        <input data-ml type="text" maxlength="300" placeholder="O que muda para não repetir" value="${esc(x.licao || '')}"><button class="btn sec peq" type="button" data-msalva>Salvar</button></div></div></div>`).join('')
+    : '<div class="vazio">Nenhum erro ou alerta no período.</div>';
+  // tarefas
+  const ts = est.tarefas.filter(t => (t.concluida_em || t.criado_em || '').slice(0, 10) >= desde).filter(t => !pes || t.responsavel === pes);
+  const feitas = ts.filter(t => t.situacao === 'feito'), noPrazo = feitas.filter(t => !t.prazo || diaLocal(t.concluida_em || t.criado_em) <= t.prazo).length;
+  const atras = est.tarefas.filter(t => (!pes || t.responsavel === pes) && t.situacao !== 'feito' && t.prazo && t.prazo < h).length;
+  $('#mTarefas').innerHTML = [[feitas.length, 'tarefas concluídas'], [feitas.length ? Math.round(100 * noPrazo / feitas.length) + '%' : '–', 'concluídas dentro da data'], [atras, 'tarefas atrasadas agora'], [est.tarefas.filter(t => (!pes || t.responsavel === pes) && t.situacao === 'em revisão').length, 'em revisão agora']]
+    .map(([v, t]) => `<div class="kpi"><b class="num">${v}</b><span>${t}</span></div>`).join('');
+}
+$('#mPer').addEventListener('change', desenhaMetricas); $('#mPessoa').addEventListener('change', desenhaMetricas);
+$('#mErros').addEventListener('click', e => {
+  const b = e.target.closest('[data-msalva]'); if (!b) return; const it = b.closest('[data-mp]');
+  ocupado(b, async () => { const r = await sb.from('prazos').update({ causa: it.querySelector('[data-mc]').value || null, licao: it.querySelector('[data-ml]').value.trim() || null }).eq('id', Number(it.dataset.mp));
+    if (r.error) return alertaTopo(traduz(r.error)); await carregar(); });
+});
