@@ -1945,7 +1945,9 @@ function desenhaMetricas() {
   const naSem = (a, b) => base.filter(x => x.vencimento >= a && x.vencimento <= b);
   const max = Math.max(1, ...semanas.map(([a, b]) => naSem(a, b).length));
   $('#mSemanas').innerHTML = semanas.map(([a, b]) => { const xs = naSem(a, b), c = ks => xs.filter(x => ks.includes(x.cl)).length;
-    return `<div class="m-sem" title="Semana de ${br(a)}: ${xs.length} prazo(s)"><div class="m-pilha" style="height:${Math.round(100 * xs.length / max)}%">${[['erro', ['perdido', 'tardio']], ['fatal', ['fatal']], ['cima', ['cima']], ['folga', ['folga']]].map(([cls, ks]) => c(ks) ? `<i class="m-c ${cls}" style="flex:${c(ks)}"></i>` : '').join('')}</div><small>${br(a).slice(0, 5)}</small></div>`; }).join('');
+    return `<div class="m-sem" title="Semana de ${br(a)}: ${xs.length} prazo(s)"><div class="m-pilha" data-h="${Math.round(100 * xs.length / max)}">${[['erro', ['perdido', 'tardio']], ['fatal', ['fatal']], ['cima', ['cima']], ['folga', ['folga']]].map(([cls, ks]) => c(ks) ? `<i class="m-c ${cls}" data-f="${c(ks)}"></i>` : '').join('')}</div><small>${br(a).slice(0, 5)}</small></div>`; }).join('');
+  // a política de segurança do site barra style inline: alturas aplicadas pelo JS
+  $$('#mSemanas [data-h]').forEach(e => (e.style.height = e.dataset.h + '%')); $$('#mSemanas [data-f]').forEach(e => (e.style.flex = e.dataset.f));
   // por pessoa
   const ids = [...new Set(base.map(quem))];
   $('#mPessoas').innerHTML = ids.length ? '<table class="m-tab"><tr><th>Pessoa</th><th>Prazos</th><th>Acerto</th><th>Antecedência</th><th>Erros</th></tr>' + ids.map(id => { const xs = base.filter(x => quem(x) === id), ok = xs.filter(x => ['folga', 'cima'].includes(x.cl)).length;
