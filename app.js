@@ -1897,7 +1897,7 @@ const PROXIMA = {
 function trilhaProc(p) {
   const i = Math.max(0, ETAPAS.indexOf(p.etapa || 'Conhecimento'));
   return `<div class="trilha" title="Etapa: ${esc(ETAPAS[i])}">${ETAPAS.map((e, k) => `<span class="${k < i ? 'ok' : k === i ? 'agora' : ''}">${k === 7 ? 'Trânsito' : esc(e)}</span>`).join('')}</div>
-    <small class="trilha-prox">Próxima providência: ${esc(PROXIMA[ETAPAS[i]])}</small>`;
+    <small class="trilha-prox">Próxima providência: ${esc(PROXIMA[ETAPAS[i]])}</small>${p.etapa_sugerida ? `<div class="etapa-sug"><span>Sugestão pelo movimento: <b>${esc(p.etapa_sugerida === 'Encerrado' ? 'Trânsito / encerrado' : p.etapa_sugerida)}</b>${p.etapa_motivo ? ` <small>(${esc(p.etapa_motivo)})</small>` : ''}</span><button class="btn ok peq" type="button" data-etapa="aprovar" data-id="${p.id}">Aprovar</button><button class="btn nao peq" type="button" data-etapa="recusar" data-id="${p.id}">Recusar</button></div>` : ''}`;
 }
 
 // ---------- métricas de prazos ----------
@@ -1993,3 +1993,11 @@ function tarefaDaIntim(x) {
   $('#tTitulo').placeholder = 'O que fazer (ex.: Contestar; Juntar documentos do despacho; Manifestar sobre laudo)';
   $('#tTitulo').focus();
 }
+
+// sugestão de etapa: aprovar ou recusar (o sistema presume, o usuário decide)
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-etapa]'); if (!b) return; e.stopPropagation();
+  const p = est.procs.find(q => String(q.id) === b.dataset.id); if (!p) return;
+  const reg = b.dataset.etapa === 'aprovar' ? { etapa: p.etapa_sugerida, etapa_sugerida: null } : { etapa_sugerida: null };
+  ocupado(b, async () => { const r = await sb.from('processos').update(reg).eq('id', p.id); if (r.error) return alertaTopo(traduz(r.error)); await carregar(); });
+}, true);
