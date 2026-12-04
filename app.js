@@ -469,7 +469,7 @@ function desenhaIntim() {
   $('#filtrosIntim').innerHTML = Object.keys(nomesI).map(k =>
     `<button type="button" data-fi="${k}" aria-pressed="${est.filtroI === k}">${nomesI[k]}<span class="n num">${k === 'todas' ? est.intim.length : est.intim.filter(x => x.situacao === k).length}</span></button>`).join('');
   const faltam = est.intim.filter(x => !tarDaIntim(x)).length;
-  $('#tarFaltam').hidden = !faltam; $('#tarFaltam').textContent = `Criar as tarefas que faltam (${faltam})`;
+  $('#tarFaltam').hidden = true; $('#tarFaltam').textContent = `Criar as tarefas que faltam (${faltam})`;
   const lista = est.intim.filter(x => est.filtroI === 'todas' || x.situacao === est.filtroI);
   $('#listaIntim').innerHTML = lista.length ? lista.map(x => `<div class="item">
       <div class="data num">${br(x.disponibilizacao)}<small>${esc(x.tribunal || x.origem)}</small></div>
@@ -490,7 +490,7 @@ $('#listaIntim').addEventListener('click', async e => {
   if (b.dataset.i === 'lancar') return abrirPrazo(null, x);
   if (b.dataset.i === 'vertar') return abrirDetalheTar(tarDaIntim(x));
   if (b.dataset.i === 'assumir') return ocupado(b, async () => { const r = await sb.from('intimacoes').update({ assumido_por: est.perfil.id }).eq('id', id); if (r.error) alertaTopo(traduz(r.error)); await carregar(); });
-  if (b.dataset.i === 'criartar') return ocupado(b, async () => { const r = await sb.rpc('intimacao_tarefa_criar', { p_id: id }); if (r.error) alertaTopo(traduz(r.error)); await carregar(); });
+  if (b.dataset.i === 'criartar') return tarefaDaIntim(x);
   await ocupado(b, async () => {
     const situacao = b.dataset.i === 'sem' ? 'sem providência' : 'a analisar';
     const r = await sb.from('intimacoes').update({ situacao }).eq('id', id);
@@ -1031,9 +1031,9 @@ $('#tarBusca').addEventListener('input', e => { est.buscaT = e.target.value; des
 
 function opcoesClientes(sel) { return '<option value="">Sem cliente</option>' + est.clientes.map(c => `<option value="${c.id}"${c.id === sel ? ' selected' : ''}>${esc(c.nome)}</option>`).join(''); }
 function opcoesProcs(cid, sel) { return '<option value="">Sem processo</option>' + est.procs.filter(p => p.cliente_id === cid).map(p => `<option value="${p.id}"${p.id === sel ? ' selected' : ''}>${esc(p.numero)}${p.natureza ? ' · ' + esc(p.natureza.slice(0, 40)) : ''}</option>`).join(''); }
-let tarEd = null;
+let tarEd = null, tarIntim = null;
 function abrirTar(t = null, base = {}) {
-  tarEd = t; const f = $('#fTar'); f.reset(); erro(f, '');
+  tarEd = t; tarIntim = t ? null : (base.intimacao_id || null); const f = $('#fTar'); f.reset(); erro(f, '');
   const v = t || base;
   $('#dTarTit').textContent = t ? 'Editar tarefa' : 'Nova tarefa';
   $('#tCli').innerHTML = opcoesClientes(v.cliente_id || null);
@@ -1071,6 +1071,7 @@ $('#fTar').addEventListener('submit', e => {
       concluida_em: situacao === 'feito' ? new Date($('#tConcEm').value || Date.now()).toISOString() : null,
       conclusao_comentario: situacao === 'feito' ? ($('#tConcCom').value.trim() || null) : null };
     const concluiuAgora = situacao === 'feito' && tarEd?.situacao !== 'feito';
+    if (!tarEd && tarIntim) { reg.intimacao_id = tarIntim; await sb.from('intimacoes').update({ assumido_por: reg.responsavel }).eq('id', tarIntim); }
     const r = tarEd ? await sb.from('tarefas').update(reg).eq('id', tarEd.id) : await sb.from('tarefas').insert(reg);
     if (r.error) return erro(f, r.error);
     $('#dTar').close(); await carregar();
@@ -1979,3 +1980,16 @@ $('#mErros').addEventListener('click', e => {
   ocupado(b, async () => { const r = await sb.from('prazos').update({ causa: it.querySelector('[data-mc]').value || null, licao: it.querySelector('[data-ml]').value.trim() || null }).eq('id', Number(it.dataset.mp));
     if (r.error) return alertaTopo(traduz(r.error)); await carregar(); });
 });
+
+// intimação → tarefa decidida pelo titular: o que fazer, quem faz, para onde vai (03/12/2026)
+function tarefaDaIntim(x) {
+  const p = est.procs.find(q => soDig(q.numero) === soDig(x.processo)), c = p && est.clientes.find(k => k.id === p.cliente_id);
+  const txt = String(x.texto || '');
+  abrirTar(null, {
+    titulo: '', cliente_id: c?.id || null, processo_id: p?.id || null, prioridade: 'alta', prazo: hojeISO(), intimacao_id: x.id,
+    descricao: [`Intimação ${x.origem || 'DJEN'} de ${br(x.disponibilizacao)}${x.tribunal ? ' · ' + x.tribunal : ''}: ${x.tipo || 'comunicação'}.`, x.orgao && 'Órgão: ' + x.orgao, x.partes && 'Partes: ' + x.partes, txt && 'Trecho: ' + txt.slice(0, 600) + (txt.length > 600 ? '...' : '')].filter(Boolean).join('\n').slice(0, 1000),
+  });
+  $('#dTarTit').textContent = 'Nova tarefa da intimação';
+  $('#tTitulo').placeholder = 'O que fazer (ex.: Contestar; Juntar documentos do despacho; Manifestar sobre laudo)';
+  $('#tTitulo').focus();
+}
