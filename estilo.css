@@ -497,3 +497,8 @@ dialog.peq-d:has(#cProx:checked){width:min(440px,94vw)}
 .tar small.tar-semproc{color:var(--vermelho);font-weight:600}
 .proc-info{margin:-4px 0 0;line-height:1.5}
 .proc-info b{font-weight:600}
+/* PJe Push ao vivo (07/12/2026) */
+.push-bloco{margin:0 0 18px}
+.push-bloco h3{margin:0;font-size:16px}
+#pushInfo.push-erro{color:var(--vermelho)}
+.item.mov-novo{border-left:3px solid var(--verde)}

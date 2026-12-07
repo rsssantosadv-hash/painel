@@ -244,7 +244,7 @@ async function carregar() {
   est.clientes = c.data || []; est.procs = pr.data || []; est.tarefas = t.data || []; est.lanc = l.data || [];
   desenhaPrazos(); desenhaIntim(); desenhaAud(); desenhaUsuarios(); desenhaClientes(); desenhaTarefas(); desenhaFinanceiro(); desenhaAgenda(); desenhaConcluidas(); desenhaGeral(); desenhaMetricas();
   if (adm) carregarLixeira();
-  carregarNotif();
+  carregarNotif(); carregarMov(); ouvirAoVivo();
 }
 
 // prazos
@@ -2018,3 +2018,43 @@ document.addEventListener('click', e => {
   const reg = b.dataset.etapa === 'aprovar' ? { etapa: p.etapa_sugerida, etapa_sugerida: null } : { etapa_sugerida: null };
   ocupado(b, async () => { const r = await sb.from('processos').update(reg).eq('id', p.id); if (r.error) return alertaTopo(traduz(r.error)); await carregar(); });
 }, true);
+
+// ================= PJe Push ao vivo (07/12/2026) =================
+// O e-mail "[Push]" chega ao Gmail, o Gmail avisa a função pje-push, que grava em movimentacoes;
+// o site recebe a linha nova pelo Realtime em segundos. "Buscar agora" pede uma leitura imediata.
+est.mov = [];
+async function carregarMov() {
+  const [m, e] = await Promise.all([sb.from('movimentacoes').select('*').order('recebido_em', { ascending: false }).limit(60), sb.rpc('pje_push_estado')]);
+  if (m.error) console.error(m.error); est.mov = m.data || []; est.pushEstado = e.error ? null : e.data;
+  desenhaMov();
+}
+function desenhaMov() {
+  const s = est.pushEstado, info = $('#pushInfo');
+  info.textContent = !s ? 'Push do PJe: estado indisponível (falta rodar o conserto no banco).'
+    : !s.autorizado ? 'Push do PJe: Gmail ainda não autorizado.'
+    : s.ultimo_erro ? 'Push do PJe com erro: ' + s.ultimo_erro.slice(0, 160)
+    : 'Push do PJe ao vivo' + (s.ultimo_ok ? ' · última leitura do Gmail ' + dataHora(s.ultimo_ok) : '') + (s.escuta_ate ? ' · escuta até ' + dataHora(s.escuta_ate) : '');
+  info.classList.toggle('push-erro', !s || !s.autorizado || !!s.ultimo_erro);
+  $('#listaMov').innerHTML = est.mov.slice(0, 15).map(x => {
+    const c = est.clientes.find(k => k.id === x.cliente_id);
+    return `<div class="item${Date.now() - new Date(x.recebido_em) < 864e5 ? ' mov-novo' : ''}"><div><b>${esc(x.movimento)}</b>
+      <small>${esc([x.processo, c?.nome || x.polo_ativo, x.orgao, x.movimento_em ? dataHora(x.movimento_em) : ''].filter(Boolean).join(' · '))}${x.tarefa_id ? ' · tarefa criada' : ''}</small></div></div>`;
+  }).join('') || '<div class="vazio">Nenhum movimento recebido pelo Push ainda.</div>';
+}
+let aoVivo = null;
+function ouvirAoVivo() {
+  if (aoVivo) return;
+  aoVivo = sb.channel('painel-ao-vivo')
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'movimentacoes' }, async ({ new: x }) => {
+      alertaTopo('PJe Push: ' + x.movimento + (x.processo ? ' · ' + x.processo : ''));
+      await carregar();
+    })
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notificacoes' }, () => carregarNotif())
+    .subscribe();
+}
+$('#pushBuscar').addEventListener('click', e => ocupado(e.currentTarget, async () => {
+  const r = await sb.rpc('pje_push_buscar');
+  if (r.error) return alertaTopo('Push: ' + r.error.message);
+  alertaTopo(r.data === 0 ? 'Push: uma busca acabou de ser feita; aguarde alguns segundos.' : 'Push: lendo o Gmail agora. Os movimentos novos aparecem aqui sozinhos.');
+  setTimeout(carregarMov, 12000);
+}));

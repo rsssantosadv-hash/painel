@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://comunicaapi.pje.jus.br https://cdn.jsdelivr.net https://www.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; manifest-src 'self'; worker-src 'self'; img-src 'self' data: blob: https://*.supabase.co; style-src 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Painel · Santos Freitas</title>
-<link rel="stylesheet" href="estilo.css?v=20261207a">
+<link rel="stylesheet" href="estilo.css?v=20261207b">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#14203A">
 <link rel="icon" href="img/icone-192.png">
@@ -184,6 +184,11 @@
         <div class="dir"><button class="btn sec" type="button" id="tarFaltam" hidden>Criar as tarefas que faltam</button><button class="btn pri" type="button" id="buscarDjen">Buscar publicações</button></div>
       </div>
       <p class="aviso-topo" id="djenMsg" hidden></p>
+      <div class="push-bloco">
+        <div class="cab"><div><h3>Movimentações do PJe (Push)</h3><p class="sub" id="pushInfo">Push do PJe</p></div>
+          <div class="dir"><button class="btn sec" type="button" id="pushBuscar">Buscar agora</button></div></div>
+        <div class="lista" id="listaMov"></div>
+      </div>
       <div class="filtros" id="filtrosIntim"></div>
       <div class="lista" id="listaIntim"></div>
     </section>
@@ -513,6 +518,6 @@
 </dialog>
 <div class="aviso-flut" id="avisoFlut" role="status" hidden><span id="avisoTxt"></span><button class="link" type="button" id="avisoDesfazer">Desfazer</button></div>
 
-<script type="module" src="app.js?v=20261207a"></script>
+<script type="module" src="app.js?v=20261207b"></script>
 </body>
 </html>
