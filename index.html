@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://comunicaapi.pje.jus.br https://cdn.jsdelivr.net https://www.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; manifest-src 'self'; worker-src 'self'; img-src 'self' data: blob: https://*.supabase.co; style-src 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Painel · Santos Freitas</title>
-<link rel="stylesheet" href="estilo.css?v=20261203t">
+<link rel="stylesheet" href="estilo.css?v=20261207a">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#14203A">
 <link rel="icon" href="img/icone-192.png">
@@ -356,7 +356,7 @@
   <form method="dialog" id="fProc">
     <h2 id="dProcTit">Novo processo</h2>
     <div class="grade">
-      <div><label for="qNum">Número</label><div class="com-botao"><input id="qNum" type="text" required maxlength="40" placeholder="0000000-00.0000.0.00.0000"><button class="btn sec peq" type="button" id="qBuscar" title="Preenche com os dados do DJEN e do DataJud">Buscar dados</button></div></div>
+      <div><label for="qNum">Número</label><div class="com-botao"><input id="qNum" type="text" required maxlength="40" placeholder="0000000-00.0000.0.00.0000 ou A distribuir"><button class="btn sec peq" type="button" id="qBuscar" title="Preenche com os dados do DJEN e do DataJud">Buscar dados</button></div></div>
       <div class="inteira"><label for="qEtapa">Etapa do processo</label><select id="qEtapa"><option>Pré-processual</option><option>Inicial em preparo</option><option selected>Conhecimento</option><option>Instrução</option><option>Sentença</option><option>Recurso</option><option>Cumprimento</option><option value="Encerrado">Trânsito em julgado / encerrado</option></select></div>
       <div><label for="qSit">Situação</label><select id="qSit"><option>Em andamento</option><option>Suspenso</option><option>Arquivado</option><option>Encerrado</option></select></div>
       <div class="inteira"><label for="qNat">Natureza / ação</label><input id="qNat" type="text" maxlength="200"></div>
@@ -417,6 +417,7 @@
       <div class="inteira"><label for="tTitulo">Tarefa</label><input id="tTitulo" type="text" required maxlength="160"></div>
       <div><label for="tCli">Cliente</label><select id="tCli"></select></div>
       <div><label for="tProc">Processo</label><div class="com-botao"><select id="tProc"></select><button class="btn sec peq" type="button" id="tNovoProc" title="Cadastrar processo para o cliente escolhido">Cadastrar</button></div></div>
+      <p class="inteira nota-in proc-info" id="tProcInfo" hidden></p>
       <div><label for="tResp">Responsável</label><select id="tResp"></select></div>
       <div><label for="tRev">Revisor</label><select id="tRev"></select></div>
       <div class="inteira"><label>Acompanham <span class="nota-in">(recebem os avisos)</span></label><div id="tPart" class="chips"></div></div>
@@ -512,6 +513,6 @@
 </dialog>
 <div class="aviso-flut" id="avisoFlut" role="status" hidden><span id="avisoTxt"></span><button class="link" type="button" id="avisoDesfazer">Desfazer</button></div>
 
-<script type="module" src="app.js?v=20261203t"></script>
+<script type="module" src="app.js?v=20261207a"></script>
 </body>
 </html>

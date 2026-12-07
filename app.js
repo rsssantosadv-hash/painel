@@ -735,7 +735,7 @@ $('#fProc').addEventListener('submit', e => {
     const r = procEd ? await sb.from('processos').update(reg).eq('id', procEd.id) : await sb.from('processos').insert({ ...reg, cliente_id: procCli.id });
     if (r.error) return erro(f, /duplicate|unique/i.test(r.error.message) ? 'Este processo já está cadastrado para o cliente.' : r.error);
     $('#dProc').close(); await carregar();
-    if (procDaTarefa) { procDaTarefa = false; const novo = est.procs.find(x => x.cliente_id === procCli.id && x.numero === reg.numero); $('#tProc').innerHTML = opcoesProcs(procCli.id, novo?.id || null); histTar(); }
+    if (procDaTarefa) { procDaTarefa = false; const novo = est.procs.find(x => x.cliente_id === procCli.id && x.numero === reg.numero); procsTar(procCli.id, novo?.id || null); histTar(); }
   });
 });
 $('#listaCli').addEventListener('click', async e => {
@@ -917,8 +917,9 @@ const filtrosT = {
   revisar: t => t.situacao === 'em revisão' && (t.revisor === est.perfil.id || (!t.revisor && est.perfil.papel === 'adm')),
   alta: t => t.prioridade === 'alta',
   atrasadas: t => t.situacao !== 'feito' && t.prazo && t.prazo < hojeISO(),
+  semproc: t => !t.processo_id,
 };
-const nomesT = { todas: 'Todas', minhas: 'Minhas', fila: 'Fila (sem responsável)', acompanho: 'Acompanho', revisar: 'Para eu revisar', alta: 'Prioridade alta', atrasadas: 'Atrasadas' };
+const nomesT = { todas: 'Todas', minhas: 'Minhas', fila: 'Fila (sem responsável)', acompanho: 'Acompanho', revisar: 'Para eu revisar', alta: 'Prioridade alta', atrasadas: 'Atrasadas', semproc: 'Sem processo' };
 const ordemPri = { alta: 0, 'média': 1, baixa: 2 };
 
 function desenhaTarefas() {
@@ -930,7 +931,7 @@ function desenhaTarefas() {
   const lista = est.tarefas.filter(filtrosT[est.filtroT]).filter(t => {
     if (!q) return true;
     const c = est.clientes.find(x => x.id === t.cliente_id), p = est.procs.find(x => x.id === t.processo_id);
-    return sem([t.titulo, t.descricao, c?.nome, p?.numero].join(' ')).includes(q);
+    return sem([t.titulo, t.descricao, c?.nome, p?.numero, p?.parte_contraria].join(' ')).includes(q);
   });
   $('#quadroTar').innerHTML = colunas.map(([sit, rot]) => {
     let xs = lista.filter(t => t.situacao === sit);
@@ -946,7 +947,8 @@ function cartaoTar(t) {
   const idx = colunas.findIndex(([s]) => s === t.situacao);
   return `<article class="tar pri-${t.prioridade === 'média' ? 'media' : t.prioridade}" draggable="true" data-tar="${t.id}" tabindex="0" title="Clique para ver os detalhes">
     <b>${esc(t.titulo)}</b>
-    ${c || p ? `<small>${esc([c?.nome, p?.numero].filter(Boolean).join(' · '))}</small>` : ''}
+    ${c || p ? `<small>${esc([c?.nome, p?.numero, p?.parte_contraria && 'x ' + p.parte_contraria.split(';')[0]].filter(Boolean).join(' · '))}</small>` : ''}
+    ${!t.processo_id && t.situacao !== 'feito' ? '<small class="tar-semproc">Sem processo: clique em editar e vincule</small>' : ''}
     <div class="tar-pe">
       <span class="selo ${t.prioridade === 'alta' ? 'v' : t.prioridade === 'média' ? 'h' : 'o'}">${esc(t.prioridade)}</span>
       ${t.prazo && t.prazo_original && t.situacao !== 'a fazer' ? `<span class="selo o" title="Agendada para ${br(t.prazo_original)}">${t.situacao === 'feito' ? br(t.prazo) : 'hoje'} · era ${br(t.prazo_original)}</span>`
@@ -1030,14 +1032,27 @@ $('#filtrosTar').addEventListener('click', e => { const b = e.target.closest('[d
 $('#tarBusca').addEventListener('input', e => { est.buscaT = e.target.value; desenhaTarefas(); });
 
 function opcoesClientes(sel) { return '<option value="">Sem cliente</option>' + est.clientes.map(c => `<option value="${c.id}"${c.id === sel ? ' selected' : ''}>${esc(c.nome)}</option>`).join(''); }
-function opcoesProcs(cid, sel) { return '<option value="">Sem processo</option>' + est.procs.filter(p => p.cliente_id === cid).map(p => `<option value="${p.id}"${p.id === sel ? ' selected' : ''}>${esc(p.numero)}${p.natureza ? ' · ' + esc(p.natureza.slice(0, 40)) : ''}</option>`).join(''); }
+function opcoesProcs(cid, sel, vazio = 'Sem processo') { return `<option value="">${cid ? vazio : 'Escolha o cliente primeiro'}</option>` + est.procs.filter(p => p.cliente_id === cid).map(p => `<option value="${p.id}"${p.id === sel ? ' selected' : ''}>${esc(p.numero)}${p.parte_contraria ? ' · x ' + esc(p.parte_contraria.split(';')[0].slice(0, 40)) : p.natureza ? ' · ' + esc(p.natureza.slice(0, 40)) : ''}</option>`).join(''); }
+// tarefa (07/12/2026): todo item de cliente fica ligado a um processo; ao escolher, mostra os dados dele
+function procsTar(cid, sel) {
+  const ps = est.procs.filter(p => p.cliente_id === cid);
+  $('#tProc').innerHTML = opcoesProcs(cid, sel ?? (ps.length === 1 ? ps[0].id : null), 'Escolha o processo');
+  infoProcTar();
+}
+function infoProcTar() {
+  const p = est.procs.find(x => x.id === Number($('#tProc').value)), el = $('#tProcInfo');
+  el.hidden = !p; if (!p) return;
+  el.innerHTML = [p.parte_contraria && `<b>Parte contrária:</b> ${esc(p.parte_contraria)}`, p.natureza && `<b>Classe:</b> ${esc(p.natureza)}`,
+    p.juizo && `<b>Juízo:</b> ${esc(p.juizo)}`, p.etapa && `<b>Etapa:</b> ${esc(p.etapa)}`, p.situacao && p.situacao !== 'Em andamento' && `<b>Situação:</b> ${esc(p.situacao)}`]
+    .filter(Boolean).join(' · ') || 'Processo sem dados. Abra o processo em Clientes e use Buscar dados.';
+}
 let tarEd = null, tarIntim = null;
 function abrirTar(t = null, base = {}) {
   tarEd = t; tarIntim = t ? null : (base.intimacao_id || null); const f = $('#fTar'); f.reset(); erro(f, '');
   const v = t || base;
   $('#dTarTit').textContent = t ? 'Editar tarefa' : 'Nova tarefa';
   $('#tCli').innerHTML = opcoesClientes(v.cliente_id || null);
-  $('#tProc').innerHTML = opcoesProcs(v.cliente_id || null, v.processo_id || null);
+  procsTar(v.cliente_id || null, v.processo_id || (t ? null : undefined));
   $('#tResp').innerHTML = '<option value="">Ninguém</option>' + pessoas().map(p => `<option value="${p.id}"${p.id === (t ? t.responsavel : est.perfil.id) ? ' selected' : ''}>${esc(p.nome || p.email)}</option>`).join('');
   $('#tRev').innerHTML = '<option value="">Titular (padrão)</option>' + pessoas().map(p => `<option value="${p.id}"${p.id === v.revisor ? ' selected' : ''}>${esc(p.nome || p.email)}</option>`).join('');
   $('#tPart').innerHTML = pessoas().map(p => `<label><input type="checkbox" value="${p.id}"${(v.participantes || []).includes(p.id) ? ' checked' : ''}> ${esc(p.nome || p.email)}</label>`).join('');
@@ -1051,7 +1066,8 @@ function abrirTar(t = null, base = {}) {
   $('#tApagar').hidden = !t || !(est.perfil.papel === 'adm' || t.criado_por === est.perfil.id);
   $('#dTar').showModal();
 }
-$('#tCli').addEventListener('change', e => ($('#tProc').innerHTML = opcoesProcs(Number(e.target.value) || null, null)));
+$('#tCli').addEventListener('change', e => procsTar(Number(e.target.value) || null));
+$('#tProc').addEventListener('change', infoProcTar);
 function histTar() {
   const c = est.clientes.find(x => x.id === Number($('#tCli').value)), p = est.procs.find(x => x.id === Number($('#tProc').value));
   mostraHist('#tHist', { processo: p?.numero, cliente: c?.nome }, tarEd ? { tipo: 'tarefa', id: tarEd.id } : {});
@@ -1063,6 +1079,7 @@ $('#fTar').addEventListener('submit', e => {
   e.preventDefault(); const f = e.currentTarget;
   ocupado(f.querySelector('[type=submit]'), async () => {
     const situacao = $('#tSit').value;
+    if ($('#tCli').value && !$('#tProc').value) return erro(f, 'Vincule a tarefa a um processo do cliente. Se o caso ainda não foi ajuizado, clique em Cadastrar e use o número "A distribuir" com a etapa "Inicial em preparo".');
     const reg = { titulo: $('#tTitulo').value.trim(), descricao: $('#tDesc').value.trim() || null, cliente_id: Number($('#tCli').value) || null,
       processo_id: Number($('#tProc').value) || null, responsavel: $('#tResp').value || null, prazo: $('#tPrazo').value || null,
       ...(tarEd && ($('#tPrazo').value || null) !== tarEd.prazo ? { prazo_original: null } : {}),
