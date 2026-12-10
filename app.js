@@ -4,7 +4,9 @@ import { calendario, calcular, MARCOS, RAMOS } from './prazos.js?v=20261203g';
 
 // o link de recuperação de senha volta com #...type=recovery: guardar antes que o Supabase limpe o endereço
 let recuperando = /type=recovery/.test(location.hash);
-const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+// pedido ao banco recusado com a tela aberta: conferir se o login caiu (sem login nada é salvo)
+const vigiaLogin = async (url, opt) => { const r = await fetch(url, opt); if (r.status === 401 && String(url).includes('/rest/')) setTimeout(conferirLogin, 0); return r; };
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { global: { fetch: vigiaLogin } });
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -65,8 +67,16 @@ function abaCfg(n) {
 }
 $$('[data-cfga]').forEach(b => b.addEventListener('click', () => abaCfg(b.dataset.cfga)));
 
+async function conferirLogin() {
+  if ($('#telaPainel').hidden) return;
+  const { data: { session } } = await sb.auth.getSession();
+  if (session || $('#telaPainel').hidden) return;
+  passo('entrar'); erro($('#fEntrar'), 'O login caiu e a última alteração NÃO foi salva. Entre de novo e refaça.');
+}
+
 // ---------- telas de entrada ----------
 function passo(nome) {
+  $$('dialog[open]').forEach(d => d.close()); // janela aberta ficaria por cima da tela de entrada
   $('#telaPainel').hidden = true; $('#telaEntrada').hidden = false;
   $$('[data-passo]').forEach(el => { el.hidden = el.dataset.passo !== nome; erro(el, ''); });
   $$('[data-olho]').forEach(b => { const i = b.parentElement.querySelector('input'); i.type = 'password'; b.classList.remove('ativo'); b.setAttribute('aria-label', 'Mostrar senha'); b.title = 'Mostrar senha'; });
