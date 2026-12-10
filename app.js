@@ -483,6 +483,7 @@ function desenhaIntim() {
       <div><b>${tituloProc(x.processo)}</b><div>${esc(x.tipo || 'Comunicação')}</div>
         <div class="meta"><span>${esc(x.orgao || '')}</span>${x.partes ? `<span>${esc(x.partes)}</span>` : ''}<span class="selo ${x.situacao === 'a analisar' ? 'h' : 'o'}">${esc(x.situacao)}</span>${x.assumido_por ? `<span class="selo o">em análise por ${esc(nomeDe(x.assumido_por))}</span>` : ''}</div></div>
       <div class="acoes">
+        ${sugereVinculo(x.processo, x.partes)}
         ${x.situacao === 'a analisar' ? `<button class="btn pri peq" data-i="lancar" data-id="${x.id}">Lançar prazo</button><button class="btn sec peq" data-i="sem" data-id="${x.id}">Sem providência</button>` : `<button class="btn sec peq" data-i="voltar" data-id="${x.id}">Voltar para análise</button>`}
         ${x.situacao === 'a analisar' && x.assumido_por !== est.perfil.id ? `<button class="btn sec peq" data-i="assumir" data-id="${x.id}">Assumir</button>` : ''}
         ${tarDaIntim(x) ? `<button class="btn sec peq" data-i="vertar" data-id="${x.id}">Ver tarefa</button>` : `<button class="btn sec peq" data-i="criartar" data-id="${x.id}">Criar tarefa</button>`}
@@ -638,7 +639,7 @@ function cartaoProc(p, lig, adm) {
   const ligados = pp.map(x => `<span class="selo ${x.vencimento <= hojeISO() ? 'v' : 'h'}">${esc(x.ato)} · ${br(x.vencimento)}</span>`).join(' ') + ' ' +
     aa.map(x => `<span class="selo o">${esc(x.tipo)} · ${new Date(x.quando).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>`).join(' ');
   return `<div class="proc"><span class="n">${esc(p.numero)}</span>
-    <span>${p.situacao !== 'Em andamento' ? `<span class="selo o">${esc(p.situacao)}</span> ` : ''}<button class="link" type="button" data-pr="editar" data-id="${p.id}">editar</button> · <button class="link" type="button" data-pr="prazo" data-id="${p.id}">prazo</button>${adm ? ` · <button class="link" type="button" data-pr="apagar" data-id="${p.id}">apagar</button>` : ''}</span>
+    <span>${p.situacao !== 'Em andamento' ? `<span class="selo o">${esc(p.situacao)}</span> ` : ''}${emPreparo(p) ? `<button class="link" type="button" data-pr="protocolo" data-id="${p.id}"><b>registrar protocolo</b></button> · ` : ''}<button class="link" type="button" data-pr="editar" data-id="${p.id}">editar</button> · <button class="link" type="button" data-pr="prazo" data-id="${p.id}">prazo</button>${adm ? ` · <button class="link" type="button" data-pr="apagar" data-id="${p.id}">apagar</button>` : ''}</span>
     ${meta ? `<div class="meta">${meta}</div>` : ''}${trilhaProc(p)}
     ${p.contexto ? `<div class="meta">${esc(p.contexto)}</div>` : ''}
     ${pp.length || aa.length ? `<div class="ligados">${ligados}</div>` : ''}
@@ -742,7 +743,7 @@ $('#fProc').addEventListener('submit', e => {
     const r = procEd ? await sb.from('processos').update(reg).eq('id', procEd.id) : await sb.from('processos').insert({ ...reg, cliente_id: procCli.id });
     if (r.error) return erro(f, /duplicate|unique/i.test(r.error.message) ? 'Este processo já está cadastrado para o cliente.' : r.error);
     $('#dProc').close(); await carregar();
-    if (procDaTarefa) { procDaTarefa = false; const novo = est.procs.find(x => x.cliente_id === procCli.id && x.numero === reg.numero); procsTar(procCli.id, novo?.id || null); histTar(); }
+    if (procDaTarefa) { procDaTarefa = false; const novo = est.procs.find(x => x.cliente_id === procCli.id && x.numero === reg.numero) || est.procs.filter(x => x.cliente_id === procCli.id).sort((m, n) => n.id - m.id)[0]; procsTar(procCli.id, novo?.id || null); histTar(); }
   });
 });
 $('#listaCli').addEventListener('click', async e => {
@@ -763,6 +764,7 @@ $('#listaCli').addEventListener('click', async e => {
     return;
   }
   const p = est.procs.find(x => x.id === id), c = est.clientes.find(x => x.id === p.cliente_id);
+  if (b.dataset.pr === 'protocolo') return abrirProtocolo(p);
   if (b.dataset.pr === 'editar') return abrirProc(c, p);
   if (b.dataset.pr === 'prazo') return abrirPrazo(null, null, { cliente: c.nome, processo: p.numero, juizo: p.juizo });
   if (b.dataset.pr === 'apagar') {
@@ -2062,7 +2064,7 @@ function desenhaMov() {
       <div><b>${tituloProc(x.processo)}</b>
         ${movs.map(m => `<div>${esc(m)}</div>`).join('')}
         <div class="meta">${x.orgao ? `<span>${esc(x.orgao)}</span>` : ''}${partes ? `<span>${esc(partes)}</span>` : ''}</div></div>
-      <div class="acoes">${c ? `<button class="btn sec peq" type="button" data-mcli="${c.id}">Ver cliente</button>` : ''}${t ? `<button class="btn sec peq" type="button" data-mtar="${t.id}">Ver tarefa</button>` : `<button class="btn sec peq" type="button" data-mnova="${x.id}">Criar tarefa</button>`}</div>
+      <div class="acoes">${sugereVinculo(x.processo, [x.polo_ativo, x.polo_passivo].filter(Boolean).join(' '))}${c ? `<button class="btn sec peq" type="button" data-mcli="${c.id}">Ver cliente</button>` : ''}${t ? `<button class="btn sec peq" type="button" data-mtar="${t.id}">Ver tarefa</button>` : `<button class="btn sec peq" type="button" data-mnova="${x.id}">Criar tarefa</button>`}</div>
     </div>`;
   }).join('') || '<div class="vazio">Nenhum movimento recebido pelo Push ainda.</div>';
 }
@@ -2173,7 +2175,7 @@ function textoRelatorio(movs, cli, dias, para) {
   if (doCliente) {
     L.push('ANDAMENTO DO SEU PROCESSO', c.nome_completo || c.nome, `Posição em ${br(h)}, ${periodo}`, '');
     procs.forEach(p => {
-      L.push(`Processo ${p.numero || 'ainda não distribuído'}`);
+      L.push(`Processo ${emPreparo(p) ? 'ainda não distribuído' : p.numero}`);
       [p.natureza && 'Assunto: ' + p.natureza, p.juizo && 'Onde tramita: ' + p.juizo, p.parte_contraria && 'Parte contrária: ' + p.parte_contraria, p.etapa && 'Etapa atual: ' + p.etapa].filter(Boolean).forEach(v => L.push(v));
       const g = soDig(p.numero) && por.get(soDig(p.numero));
       L.push(...(g ? ['Movimentações:', ...eventos(g)] : ['Sem novidade registrada neste período.']), '');
@@ -2252,4 +2254,66 @@ $('#rPdf').addEventListener('click', () => {
   dRel.close();
   window.addEventListener('afterprint', () => { document.body.classList.remove('imprimindo'); document.title = titulo; dRel.showModal(); }, { once: true });
   window.print();
+});
+
+// ================= demanda inicial e protocolo (10/12/2026) =================
+const dProt = document.createElement('dialog');
+dProt.id = 'dProt';
+dProt.innerHTML = `<form class="rel" id="fProt">
+  <h3 id="protTit">Registrar protocolo</h3>
+  <label>Número do processo<input id="gNum" type="text" required maxlength="25" placeholder="0000000-00.0000.0.00.0000"></label>
+  <div class="rel-op">
+    <label>Data do protocolo<input id="gData" type="date" required></label>
+    <label>Sistema<select id="gSis"><option>PJe</option><option>PROJUDI</option><option>eproc</option><option>Outro</option></select></label>
+  </div>
+  <label>Vara ou juízo<input id="gJuizo" type="text" maxlength="200"></label>
+  <p class="nota-in">O número entra no mesmo cadastro da demanda: tarefas e histórico vão junto.</p>
+  <p class="erro" data-erro></p>
+  <div class="rel-pe"><button class="btn sec" type="button" id="gFechar">Cancelar</button><button class="btn pri" type="submit">Registrar</button></div>
+</form>`;
+document.body.append(dProt);
+let protProc = null;
+function abrirProtocolo(p, numero = '') {
+  const c = est.clientes.find(k => k.id === p.cliente_id), f = $('#fProt');
+  protProc = p; f.reset(); erro(f, '');
+  $('#protTit').textContent = `Registrar protocolo · ${c?.nome || ''} (${p.numero})`;
+  $('#gNum').value = numero; $('#gData').value = hojeISO(); $('#gJuizo').value = p.juizo || '';
+  dProt.showModal();
+}
+$('#gFechar').addEventListener('click', () => dProt.close());
+$('#fProt').addEventListener('submit', e => {
+  e.preventDefault(); const f = e.currentTarget;
+  ocupado(f.querySelector('[type=submit]'), async () => {
+    const d = soDig($('#gNum').value);
+    if (d.length !== 20) return erro(f, 'Digite o número completo do processo (20 dígitos).');
+    const numero = d.replace(/^(\d{7})(\d{2})(\d{4})(\d)(\d{2})(\d{4})$/, '$1-$2.$3.$4.$5.$6');
+    const sistema = $('#gSis').value, c = est.clientes.find(k => k.id === protProc.cliente_id);
+    const r = await sb.from('processos').update({ numero, juizo: $('#gJuizo').value.trim() || null, etapa: 'Conhecimento', protocolado_em: $('#gData').value, sistema }).eq('id', protProc.id);
+    if (r.error) return erro(f, /duplicate|unique/i.test(r.error.message) ? 'Este número já está cadastrado.' : r.error);
+    const tarefa = titulo => ({ titulo, cliente_id: protProc.cliente_id, processo_id: protProc.id, prazo: hojeISO(), prioridade: 'alta', situacao: 'a fazer', responsavel: est.perfil.id,
+      descricao: `Protocolo de ${br($('#gData').value)} no ${sistema}. Demanda ${protProc.codigo || protProc.numero}.` });
+    const novas = [tarefa(`Avisar o cliente do protocolo: ${c?.nome || ''} (${numero})`)];
+    if (sistema === 'PJe') novas.push(tarefa(`Cadastrar no Push do PJe: ${numero}`));
+    const t = await sb.from('tarefas').insert(novas);
+    dProt.close();
+    if (t.error) alertaTopo('Protocolo registrado, mas as tarefas não foram criadas: ' + traduz(t.error));
+    else alertaTopo('Protocolo registrado.');
+    await carregar();
+  });
+});
+
+// número desconhecido com o nome de quem tem demanda aberta: o painel sugere, a pessoa decide
+const emPreparo = p => /^(D-\d+\/\d+|a distribuir)/i.test(p.numero || '');
+function sugereVinculo(numero, partes) {
+  if (soDig(numero).length !== 20 || !partes || est.procs.some(p => soDig(p.numero) === soDig(numero))) return '';
+  const alvo = sem(partes);
+  const bate = n => { const t = sem(n || '').split(/\s+/).filter(x => x.length > 2); return t.length >= 2 && t.every(x => alvo.includes(x)); };
+  const p = est.procs.filter(emPreparo).find(q => { const c = est.clientes.find(k => k.id === q.cliente_id); return c && (bate(c.nome) || bate(c.nome_completo)); });
+  if (!p) return '';
+  const c = est.clientes.find(k => k.id === p.cliente_id);
+  return `<button class="btn pri peq" type="button" data-vinc="${p.id}" data-num="${esc(numero)}">É de ${esc(c.nome)}? Registrar protocolo</button>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-vinc]'); if (!b) return;
+  const p = est.procs.find(q => String(q.id) === b.dataset.vinc); if (p) abrirProtocolo(p, b.dataset.num);
 });
