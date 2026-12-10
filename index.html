@@ -184,13 +184,20 @@
         <div class="dir"><button class="btn sec" type="button" id="tarFaltam" hidden>Criar as tarefas que faltam</button><button class="btn pri" type="button" id="buscarDjen">Buscar publicações</button></div>
       </div>
       <p class="aviso-topo" id="djenMsg" hidden></p>
-      <div class="push-bloco">
+      <div class="filtros" id="abasInt">
+        <button type="button" data-aba-int="pub" aria-pressed="true">Publicações (DJEN)<span class="n num" id="nPub"></span></button>
+        <button type="button" data-aba-int="push" aria-pressed="false">Movimentações (Push)<span class="n num" id="nPush"></span></button>
+      </div>
+      <div id="abaPub">
+        <div class="filtros" id="filtrosIntim"></div>
+        <div class="lista" id="listaIntim"></div>
+      </div>
+      <div class="push-bloco" id="abaPush" hidden>
+        <p class="aviso-topo">Aviso de movimentação do tribunal. Não é publicação e não conta prazo.</p>
         <div class="cab"><div><h3>Movimentações do PJe (Push)</h3><p class="sub" id="pushInfo">Push do PJe</p></div>
           <div class="dir"><button class="btn sec" type="button" id="pushBuscar">Buscar agora</button></div></div>
         <div class="lista" id="listaMov"></div>
       </div>
-      <div class="filtros" id="filtrosIntim"></div>
-      <div class="lista" id="listaIntim"></div>
     </section>
 
     <section data-sec="audiencias" hidden>
@@ -518,6 +525,6 @@
 </dialog>
 <div class="aviso-flut" id="avisoFlut" role="status" hidden><span id="avisoTxt"></span><button class="link" type="button" id="avisoDesfazer">Desfazer</button></div>
 
-<script type="module" src="app.js?v=20261210b"></script>
+<script type="module" src="app.js?v=20261210c"></script>
 </body>
 </html>

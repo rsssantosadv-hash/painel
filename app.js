@@ -466,6 +466,7 @@ const nomesI = { 'a analisar': 'A analisar', 'prazo lançado': 'Prazo lançado',
 function desenhaIntim() {
   const n = est.intim.filter(x => x.situacao === 'a analisar').length;
   $('#bIntim').hidden = !n; $('#bIntim').textContent = n;
+  $('#nPub').textContent = n || '';
   $('#filtrosIntim').innerHTML = Object.keys(nomesI).map(k =>
     `<button type="button" data-fi="${k}" aria-pressed="${est.filtroI === k}">${nomesI[k]}<span class="n num">${k === 'todas' ? est.intim.length : est.intim.filter(x => x.situacao === k).length}</span></button>`).join('');
   const faltam = est.intim.filter(x => !tarDaIntim(x)).length;
@@ -2035,6 +2036,8 @@ function desenhaMov() {
     : s.ultimo_erro ? 'Push do PJe com erro: ' + s.ultimo_erro.slice(0, 160)
     : 'Push do PJe ao vivo' + (s.ultimo_ok ? ' · última leitura do Gmail ' + dataHora(s.ultimo_ok) : '') + (s.escuta_ate ? ' · escuta até ' + dataHora(s.escuta_ate) : '');
   info.classList.toggle('push-erro', !s || !s.autorizado || !!s.ultimo_erro);
+  const novas = est.mov.filter(x => Date.now() - new Date(x.recebido_em) < 864e5).length;
+  $('#nPush').textContent = novas || '';
   // um cartão por processo e dia, no mesmo desenho das intimações, ligado ao cadastro
   const grupos = new Map();
   [...est.mov].sort((a, b) => String(b.movimento_em || b.recebido_em).localeCompare(String(a.movimento_em || a.recebido_em))).forEach(x => {
@@ -2044,7 +2047,8 @@ function desenhaMov() {
   });
   $('#listaMov').innerHTML = [...grupos.values()].slice(0, 15).map(({ dia, itens }) => {
     const x = itens[0], p = est.procs.find(q => soDig(q.numero) === soDig(x.processo)), c = p && est.clientes.find(k => k.id === p.cliente_id);
-    const t = itens.map(i => i.tarefa_id && est.tarefas.find(k => k.id === i.tarefa_id)).find(Boolean);
+    const marca = marcaPush(x.processo, dia);
+    const t = itens.map(i => i.tarefa_id && est.tarefas.find(k => k.id === i.tarefa_id)).find(Boolean) || est.tarefas.find(k => k.descricao?.startsWith(marca));
     const movs = [...new Set(itens.map(i => /\[PUSH\]/i.test(i.movimento) ? 'Atualização no processo (ver o e-mail do Push)' : i.movimento.replace(/\s*#Não preenchido#/i, '')))];
     const partes = [x.polo_ativo, x.polo_passivo].filter(v => v && v !== '-').join(' x ').replace(/&amp;/g, '&');
     return `<div class="item${itens.some(i => Date.now() - new Date(i.recebido_em) < 864e5) ? ' mov-novo' : ''}">
@@ -2052,11 +2056,33 @@ function desenhaMov() {
       <div><b>${c ? esc(c.nome) + ' · ' : ''}<span class="num">${esc(x.processo || '')}</span></b>
         ${movs.map(m => `<div>${esc(m)}</div>`).join('')}
         <div class="meta">${x.orgao ? `<span>${esc(x.orgao)}</span>` : ''}${partes ? `<span>${esc(partes)}</span>` : ''}${p ? '' : '<span class="selo h">processo não cadastrado</span>'}</div></div>
-      <div class="acoes">${c ? `<button class="btn sec peq" type="button" data-mcli="${c.id}">Ver cliente</button>` : ''}${t ? `<button class="btn sec peq" type="button" data-mtar="${t.id}">Ver tarefa</button>` : ''}</div>
+      <div class="acoes">${c ? `<button class="btn sec peq" type="button" data-mcli="${c.id}">Ver cliente</button>` : ''}${t ? `<button class="btn sec peq" type="button" data-mtar="${t.id}">Ver tarefa</button>` : `<button class="btn sec peq" type="button" data-mnova="${x.id}">Criar tarefa</button>`}</div>
     </div>`;
   }).join('') || '<div class="vazio">Nenhum movimento recebido pelo Push ainda.</div>';
 }
+const marcaPush = (processo, dia) => `PJe Push de ${br(dia)}, processo ${processo || 'sem número'}:`;
+function tarefaDoPush(x) {
+  const p = est.procs.find(q => soDig(q.numero) === soDig(x.processo)), c = p && est.clientes.find(k => k.id === p.cliente_id);
+  const dia = diaLocal(x.movimento_em || x.recebido_em);
+  const movs = est.mov.filter(m => soDig(m.processo) === soDig(x.processo) && diaLocal(m.movimento_em || m.recebido_em) === dia).map(m => m.movimento);
+  abrirTar(null, {
+    titulo: '', cliente_id: c?.id || null, processo_id: p?.id || null, prioridade: 'alta', prazo: hojeISO(),
+    descricao: [marcaPush(x.processo, dia), ...new Set(movs), x.orgao && 'Órgão: ' + x.orgao].filter(Boolean).join('\n').slice(0, 1000),
+  });
+  $('#dTarTit').textContent = 'Nova tarefa da movimentação';
+  $('#tTitulo').placeholder = 'O que fazer (ex.: Ler a decisão; Manifestar; Avisar o cliente)';
+  $('#tTitulo').focus();
+}
+// abas da tela de intimações: o que foi publicado conta prazo, o Push só avisa
+$('#abasInt').addEventListener('click', e => {
+  const b = e.target.closest('[data-aba-int]'); if (!b) return;
+  const push = b.dataset.abaInt === 'push';
+  $$('#abasInt [data-aba-int]').forEach(k => k.setAttribute('aria-pressed', k === b));
+  $('#abaPub').hidden = push; $('#abaPush').hidden = !push; $('#buscarDjen').hidden = push;
+});
 $('#listaMov').addEventListener('click', e => {
+  const n = e.target.closest('[data-mnova]');
+  if (n) return tarefaDoPush(est.mov.find(m => String(m.id) === n.dataset.mnova));
   const t = e.target.closest('[data-mtar]');
   if (t) return abrirDetalheTar(est.tarefas.find(k => k.id === Number(t.dataset.mtar)));
   const b = e.target.closest('[data-mcli]'); if (!b) return;
