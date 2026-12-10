@@ -1782,6 +1782,8 @@ async function tentaDatajud(dig) {
     if (l.error) throw new Error(l.error.message);
     if (!l.data?.pronto) continue;
     if (l.data.status === 200) return l.data.corpo?.hits?.hits?.[0]?._source || null;
+    // chave recusada não se resolve repetindo: parar e dizer
+    if (l.data.status === 401 || l.data.status === 403) throw fim('indisponível, o CNJ recusou a chave de acesso');
     throw new Error(l.data.status === 429 ? 'sobrecarregado' : (l.data.erro || 'erro ' + l.data.status));
   }
   throw new Error('sem resposta');
@@ -1829,7 +1831,7 @@ $('#qBuscar').addEventListener('click', e => ocupado(e.currentTarget, async () =
   });
   try {
     const it = (await buscaDjenProc(dig))[0];
-    if (!it) djTxt = 'DJEN: nenhuma publicação deste número';
+    if (!it) djTxt = 'DJEN: nenhuma publicação deste número (comum no PROJUDI e em processo novo; preencha à mão e salve)';
     else if (aberto()) {
       if (it.numeroprocessocommascara) $('#qNum').value = it.numeroprocessocommascara;
       poe('#qNat', tituloBr(it.nomeClasse)); poe('#qJuizo', tituloBr(it.nomeOrgao) + (it.siglaTribunal ? ' (' + it.siglaTribunal + ')' : ''));
