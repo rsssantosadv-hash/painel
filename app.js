@@ -2116,10 +2116,10 @@ dRel.innerHTML = `<div class="rel">
   <h3>Relatório de andamento</h3>
   <div class="rel-op">
     <label>Cliente<select id="rCli"></select></label>
-    <label>Período<select id="rDias"><option value="7">7 dias</option><option value="15">15 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option></select></label>
+    <label>Período<select id="rDias"><option value="7">7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option><option value="90">90 dias</option><option value="0" selected>Todo o histórico</option></select></label>
     <label>Para quem<select id="rPara"><option value="eu">Para mim (interno)</option><option value="cliente">Para o cliente</option></select></label>
   </div>
-  <p class="nota-in">Traz só o que chegou ao painel pelo DJEN e pelo Push. Confira no tribunal antes de enviar e ajuste o texto à vontade.</p>
+  <p class="nota-in">Traz só o que chegou ao painel pelo DJEN e pelo Push. O interno é o histórico fixo, sem edição. O do cliente pode ser ajustado; confira no tribunal antes de enviar.</p>
   <textarea id="rTexto" rows="18" aria-label="Texto do relatório"></textarea>
   <div class="rel-pe"><button class="btn sec" type="button" id="rFechar">Fechar</button><button class="btn sec" type="button" id="rCopiar">Copiar texto</button><button class="btn pri" type="button" id="rPdf">Salvar em PDF</button></div>
 </div>`;
@@ -2128,7 +2128,8 @@ folha.id = 'impressao';
 document.body.append(dRel, folha);
 
 function textoRelatorio(movs, cli, dias, para) {
-  const h = hojeISO(), desde = somaDias(h, -dias), doCliente = para === 'cliente';
+  const h = hojeISO(), desde = dias ? somaDias(h, -dias) : '2000-01-01', doCliente = para === 'cliente';
+  const periodo = dias ? `últimos ${dias} dias` : 'todo o histórico';
   const c = cli ? est.clientes.find(k => k.id === cli) : null;
   const procs = c ? est.procs.filter(p => p.cliente_id === c.id) : est.procs;
   const nums = new Set(procs.map(p => soDig(p.numero)).filter(Boolean));
@@ -2144,8 +2145,19 @@ function textoRelatorio(movs, cli, dias, para) {
   };
   movs.filter(meu).forEach(x => poe(x.processo, diaLocal(x.movimento_em || x.recebido_em),
     /\[PUSH\]/i.test(x.movimento) ? 'Atualização no processo' : x.movimento.replace(/\s*#Não preenchido#/i, '')));
-  est.intim.filter(x => x.disponibilizacao >= desde && meu(x)).forEach(x => poe(x.processo, x.disponibilizacao,
+  relIntim.filter(x => x.disponibilizacao >= desde && meu(x)).forEach(x => poe(x.processo, x.disponibilizacao,
     `Publicação no diário: ${x.tipo || 'comunicação'}${doCliente || x.situacao !== 'a analisar' ? '' : ' (a analisar)'}`));
+  // atos do escritório: só no interno
+  if (!doCliente) {
+    const dentro = ts => ts && diaLocal(ts) >= desde;
+    const feito = (quem, obs) => (quem ? ` (${quem})` : '') + (obs ? `: ${obs}` : '');
+    est.prazos.filter(x => dentro(x.cumprido_em) && meu(x)).forEach(x => poe(x.processo, diaLocal(x.cumprido_em),
+      `Prazo cumprido: ${x.ato}${feito(x.cumprido_por_nome, x.cumprimento_comentario)}`));
+    est.tarefas.filter(t => t.situacao === 'feito' && dentro(t.concluida_em) && (!c || t.cliente_id === c.id)).forEach(t =>
+      poe(est.procs.find(p => p.id === t.processo_id)?.numero, diaLocal(t.concluida_em),
+        `Tarefa concluída: ${t.titulo}${feito(t.concluida_por_nome, t.conclusao_comentario)}`));
+    est.aud.filter(x => diaLocal(x.quando) >= desde && diaLocal(x.quando) < h && meu(x)).forEach(x => poe(x.processo, diaLocal(x.quando), 'Audiência: ' + x.tipo));
+  }
   const eventos = g => [...g.ev.values()].sort((a, b) => b.dia.localeCompare(a.dia)).map(e => `  ${br(e.dia)}  ${e.texto}`);
 
   const aud = est.aud.filter(x => diaLocal(x.quando) >= h && meu(x));
@@ -2153,7 +2165,7 @@ function textoRelatorio(movs, cli, dias, para) {
   const L = [];
 
   if (doCliente) {
-    L.push('ANDAMENTO DO SEU PROCESSO', c.nome_completo || c.nome, `Posição em ${br(h)}, últimos ${dias} dias`, '');
+    L.push('ANDAMENTO DO SEU PROCESSO', c.nome_completo || c.nome, `Posição em ${br(h)}, ${periodo}`, '');
     procs.forEach(p => {
       L.push(`Processo ${p.numero || 'ainda não distribuído'}`);
       [p.natureza && 'Assunto: ' + p.natureza, p.juizo && 'Onde tramita: ' + p.juizo, p.parte_contraria && 'Parte contrária: ' + p.parte_contraria, p.etapa && 'Etapa atual: ' + p.etapa].filter(Boolean).forEach(v => L.push(v));
@@ -2170,38 +2182,40 @@ function textoRelatorio(movs, cli, dias, para) {
   const tars = est.tarefas.filter(t => t.situacao !== 'feito' && (!c || t.cliente_id === c.id));
   const atrasadas = tars.filter(t => t.prazo && t.prazo < h);
   const analisar = est.intim.filter(x => x.situacao === 'a analisar' && meu(x));
-  L.push('RELATÓRIO INTERNO', c ? c.nome : 'Escritório inteiro', `Posição em ${br(h)}, últimos ${dias} dias`, '',
+  L.push('RELATÓRIO INTERNO', c ? c.nome : 'Escritório inteiro', `Posição em ${br(h)}, ${periodo}`, '',
     'RESUMO',
     `  Prazos em aberto: ${abertos.length} (vencidos: ${abertos.filter(x => x.vencimento < h).length})`,
     `  Publicações a analisar: ${analisar.length}`,
     `  Audiências marcadas: ${aud.length}`,
     `  Tarefas em aberto: ${tars.length} (atrasadas: ${atrasadas.length})`,
-    `  Processos com novidade no período: ${por.size}`, '');
+    `  Processos no histórico: ${por.size}`, '');
   if (abertos.length) L.push('PRAZOS EM ABERTO', ...abertos.map(x => `  ${br(x.vencimento)}${x.vencimento < h ? ' VENCIDO' : ''}  ${x.ato} · ${x.cliente}${x.processo ? ' · ' + x.processo : ''}`), '');
   if (linhasAud.length) L.push('AUDIÊNCIAS', ...linhasAud, '');
   if (atrasadas.length) L.push('TAREFAS ATRASADAS', ...atrasadas.sort((a, b) => a.prazo.localeCompare(b.prazo)).map(t => `  ${br(t.prazo)}  ${t.titulo}`), '');
-  L.push('O QUE ACONTECEU NOS PROCESSOS');
+  L.push('HISTÓRICO POR PROCESSO');
   [...por.values()].forEach(g => {
     const d = donoDe(g.processo);
-    L.push(`${d ? d.nome : 'Processo não cadastrado'} · ${g.processo || 'sem número'}`, ...eventos(g), '');
+    L.push(`${d ? d.nome : g.processo ? 'Processo não cadastrado' : 'Sem processo vinculado'}${g.processo ? ' · ' + g.processo : ''}`, ...eventos(g), '');
   });
   if (!por.size) L.push('  Nada registrado no período.');
   return L.join('\n');
 }
 
-let relMovs = [];
+let relMovs = [], relIntim = [];
 function montaRelatorio() {
   const cli = Number($('#rCli').value) || null;
   if ($('#rPara').value === 'cliente' && !cli) { $('#rTexto').value = 'Escolha o cliente para gerar o relatório dele.'; return; }
+  $('#rTexto').readOnly = $('#rPara').value === 'eu';
   $('#rTexto').value = textoRelatorio(relMovs, cli, Number($('#rDias').value), $('#rPara').value);
   $('#rTexto').setSelectionRange(0, 0); $('#rTexto').scrollTop = 0;
 }
 async function carregaRelatorio() {
   $('#rTexto').value = 'Montando...';
-  const desde = somaDias(hojeISO(), -Number($('#rDias').value));
+  const dias = Number($('#rDias').value), desde = dias ? somaDias(hojeISO(), -dias) : '2000-01-01';
   const r = await sb.from('movimentacoes').select('*').gte('movimento_em', desde).order('movimento_em', { ascending: false }).limit(1000);
   if (r.error) { $('#rTexto').value = 'Não consegui ler as movimentações: ' + traduz(r.error); return; }
-  relMovs = r.data || [];
+  const i = await sb.from('intimacoes').select('*').is('apagado_em', null).gte('disponibilizacao', desde).limit(1000);
+  relMovs = r.data || []; relIntim = i.data || est.intim;
   montaRelatorio();
 }
 function abrirRelatorio() {
