@@ -462,6 +462,12 @@ $('#fPrazo').addEventListener('submit', e => {
 });
 
 // intimações
+// nome só em maiúsculas vira "Nome Sobrenome" na tela (o cadastro não muda)
+const nomeBonito = n => n !== n.toUpperCase() ? n : n.toLowerCase().split(' ').map(p => /^(de|da|do|das|dos|e)$/.test(p) ? p : p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
+function tituloProc(numero) {
+  const p = soDig(numero) && est.procs.find(q => soDig(q.numero) === soDig(numero)), c = p && est.clientes.find(k => k.id === p.cliente_id);
+  return `${c ? esc(nomeBonito(c.nome)) : 'Sem cadastro'} · <span class="num">${esc(numero || 'sem número')}</span>`;
+}
 const nomesI = { 'a analisar': 'A analisar', 'prazo lançado': 'Prazo lançado', 'sem providência': 'Sem providência', todas: 'Todas' };
 function desenhaIntim() {
   const n = est.intim.filter(x => x.situacao === 'a analisar').length;
@@ -474,7 +480,7 @@ function desenhaIntim() {
   const lista = est.intim.filter(x => est.filtroI === 'todas' || x.situacao === est.filtroI);
   $('#listaIntim').innerHTML = lista.length ? lista.map(x => `<div class="item">
       <div class="data num">${br(x.disponibilizacao)}<small>${esc(x.tribunal || x.origem)}</small></div>
-      <div><b>${esc(x.tipo || 'Comunicação')} · <span class="num">${esc(x.processo || '')}</span></b>
+      <div><b>${tituloProc(x.processo)}</b><div>${esc(x.tipo || 'Comunicação')}</div>
         <div class="meta"><span>${esc(x.orgao || '')}</span>${x.partes ? `<span>${esc(x.partes)}</span>` : ''}<span class="selo ${x.situacao === 'a analisar' ? 'h' : 'o'}">${esc(x.situacao)}</span>${x.assumido_por ? `<span class="selo o">em análise por ${esc(nomeDe(x.assumido_por))}</span>` : ''}</div></div>
       <div class="acoes">
         ${x.situacao === 'a analisar' ? `<button class="btn pri peq" data-i="lancar" data-id="${x.id}">Lançar prazo</button><button class="btn sec peq" data-i="sem" data-id="${x.id}">Sem providência</button>` : `<button class="btn sec peq" data-i="voltar" data-id="${x.id}">Voltar para análise</button>`}
@@ -2053,9 +2059,9 @@ function desenhaMov() {
     const partes = [x.polo_ativo, x.polo_passivo].filter(v => v && v !== '-').join(' x ').replace(/&amp;/g, '&');
     return `<div class="item${itens.some(i => Date.now() - new Date(i.recebido_em) < 864e5) ? ' mov-novo' : ''}">
       <div class="data num">${br(dia)}<small>${esc(x.tribunal || 'PJe')}</small></div>
-      <div><b>${c ? esc(c.nome) + ' · ' : ''}<span class="num">${esc(x.processo || '')}</span></b>
+      <div><b>${tituloProc(x.processo)}</b>
         ${movs.map(m => `<div>${esc(m)}</div>`).join('')}
-        <div class="meta">${x.orgao ? `<span>${esc(x.orgao)}</span>` : ''}${partes ? `<span>${esc(partes)}</span>` : ''}${p ? '' : '<span class="selo h">processo não cadastrado</span>'}</div></div>
+        <div class="meta">${x.orgao ? `<span>${esc(x.orgao)}</span>` : ''}${partes ? `<span>${esc(partes)}</span>` : ''}</div></div>
       <div class="acoes">${c ? `<button class="btn sec peq" type="button" data-mcli="${c.id}">Ver cliente</button>` : ''}${t ? `<button class="btn sec peq" type="button" data-mtar="${t.id}">Ver tarefa</button>` : `<button class="btn sec peq" type="button" data-mnova="${x.id}">Criar tarefa</button>`}</div>
     </div>`;
   }).join('') || '<div class="vazio">Nenhum movimento recebido pelo Push ainda.</div>';
