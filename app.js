@@ -2062,6 +2062,7 @@ function desenhaMov() {
     return `<div class="item${itens.some(i => Date.now() - new Date(i.recebido_em) < 864e5) ? ' mov-novo' : ''}">
       <div class="data num">${br(dia)}<small>${esc(x.tribunal || 'PJe')}</small></div>
       <div><b>${tituloProc(x.processo)}</b>
+        ${movs.some(m => /intima|cita[cç]|comunica[cç][aã]o eletr/i.test(m)) ? '<span class="selo v">intimação ou citação: conferir o teor</span>' : ''}
         ${movs.map(m => `<div>${esc(m)}</div>`).join('')}
         <div class="meta">${x.orgao ? `<span>${esc(x.orgao)}</span>` : ''}${partes ? `<span>${esc(partes)}</span>` : ''}</div></div>
       <div class="acoes">${sugereVinculo(x.processo, [x.polo_ativo, x.polo_passivo].filter(Boolean).join(' '))}${c ? `<button class="btn sec peq" type="button" data-mcli="${c.id}">Ver cliente</button>` : ''}${t ? `<button class="btn sec peq" type="button" data-mtar="${t.id}">Ver tarefa</button>` : `<button class="btn sec peq" type="button" data-mnova="${x.id}">Criar tarefa</button>`}</div>
