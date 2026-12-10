@@ -502,3 +502,18 @@ dialog.peq-d:has(#cProx:checked){width:min(440px,94vw)}
 .push-bloco h3{margin:0;font-size:16px}
 #pushInfo.push-erro{color:var(--vermelho)}
 .item.mov-novo{border-left:3px solid var(--verde)}
+
+/* relatório de andamento */
+#dRel{width:min(780px,94vw)}
+.rel{display:flex;flex-direction:column;gap:10px;padding:20px 22px}
+.rel h3{margin:0}
+.rel-op{display:flex;gap:10px;flex-wrap:wrap}
+.rel-op label{flex:1;min-width:160px;display:flex;flex-direction:column;gap:4px;margin:0}
+.rel textarea{width:100%;font-size:13.5px;line-height:1.45;resize:vertical}
+.rel-pe{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#impressao{display:none}
+@media print{
+  body.imprimindo{background:#fff!important}
+  body.imprimindo>*:not(#impressao){display:none!important}
+  body.imprimindo #impressao{display:block;white-space:pre-wrap;color:#000;font:11pt/1.5 Georgia,serif}
+}
