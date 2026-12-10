@@ -2035,12 +2035,35 @@ function desenhaMov() {
     : s.ultimo_erro ? 'Push do PJe com erro: ' + s.ultimo_erro.slice(0, 160)
     : 'Push do PJe ao vivo' + (s.ultimo_ok ? ' · última leitura do Gmail ' + dataHora(s.ultimo_ok) : '') + (s.escuta_ate ? ' · escuta até ' + dataHora(s.escuta_ate) : '');
   info.classList.toggle('push-erro', !s || !s.autorizado || !!s.ultimo_erro);
-  $('#listaMov').innerHTML = est.mov.slice(0, 15).map(x => {
-    const c = est.clientes.find(k => k.id === x.cliente_id);
-    return `<div class="item${Date.now() - new Date(x.recebido_em) < 864e5 ? ' mov-novo' : ''}"><div><b>${esc(x.movimento)}</b>
-      <small>${esc([x.processo, c?.nome || x.polo_ativo, x.orgao, x.movimento_em ? dataHora(x.movimento_em) : ''].filter(Boolean).join(' · '))}${x.tarefa_id ? ' · tarefa criada' : ''}</small></div></div>`;
+  // um cartão por processo e dia, no mesmo desenho das intimações, ligado ao cadastro
+  const grupos = new Map();
+  [...est.mov].sort((a, b) => String(b.movimento_em || b.recebido_em).localeCompare(String(a.movimento_em || a.recebido_em))).forEach(x => {
+    const dia = diaLocal(x.movimento_em || x.recebido_em), k = (soDig(x.processo) || x.gmail_id) + dia;
+    if (!grupos.has(k)) grupos.set(k, { dia, itens: [] });
+    grupos.get(k).itens.push(x);
+  });
+  $('#listaMov').innerHTML = [...grupos.values()].slice(0, 15).map(({ dia, itens }) => {
+    const x = itens[0], p = est.procs.find(q => soDig(q.numero) === soDig(x.processo)), c = p && est.clientes.find(k => k.id === p.cliente_id);
+    const t = itens.map(i => i.tarefa_id && est.tarefas.find(k => k.id === i.tarefa_id)).find(Boolean);
+    const movs = [...new Set(itens.map(i => /\[PUSH\]/i.test(i.movimento) ? 'Atualização no processo (ver o e-mail do Push)' : i.movimento.replace(/\s*#Não preenchido#/i, '')))];
+    const partes = [x.polo_ativo, x.polo_passivo].filter(v => v && v !== '-').join(' x ').replace(/&amp;/g, '&');
+    return `<div class="item${itens.some(i => Date.now() - new Date(i.recebido_em) < 864e5) ? ' mov-novo' : ''}">
+      <div class="data num">${br(dia)}<small>${esc(x.tribunal || 'PJe')}</small></div>
+      <div><b>${c ? esc(c.nome) + ' · ' : ''}<span class="num">${esc(x.processo || '')}</span></b>
+        ${movs.map(m => `<div>${esc(m)}</div>`).join('')}
+        <div class="meta">${x.orgao ? `<span>${esc(x.orgao)}</span>` : ''}${partes ? `<span>${esc(partes)}</span>` : ''}${p ? '' : '<span class="selo h">processo não cadastrado</span>'}</div></div>
+      <div class="acoes">${c ? `<button class="btn sec peq" type="button" data-mcli="${c.id}">Ver cliente</button>` : ''}${t ? `<button class="btn sec peq" type="button" data-mtar="${t.id}">Ver tarefa</button>` : ''}</div>
+    </div>`;
   }).join('') || '<div class="vazio">Nenhum movimento recebido pelo Push ainda.</div>';
 }
+$('#listaMov').addEventListener('click', e => {
+  const t = e.target.closest('[data-mtar]');
+  if (t) return abrirDetalheTar(est.tarefas.find(k => k.id === Number(t.dataset.mtar)));
+  const b = e.target.closest('[data-mcli]'); if (!b) return;
+  const c = est.clientes.find(k => k.id === Number(b.dataset.mcli)); aba('clientes');
+  est.buscaC = c.nome; $('#cliBusca').value = c.nome; desenhaClientes();
+  const el = document.querySelector(`[data-cli="${c.id}"]`); if (el) { el.open = true; el.scrollIntoView({ block: 'start' }); }
+});
 let aoVivo = null;
 function ouvirAoVivo() {
   if (aoVivo) return;
