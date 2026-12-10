@@ -2194,6 +2194,7 @@ function montaRelatorio() {
   const cli = Number($('#rCli').value) || null;
   if ($('#rPara').value === 'cliente' && !cli) { $('#rTexto').value = 'Escolha o cliente para gerar o relatório dele.'; return; }
   $('#rTexto').value = textoRelatorio(relMovs, cli, Number($('#rDias').value), $('#rPara').value);
+  $('#rTexto').setSelectionRange(0, 0); $('#rTexto').scrollTop = 0;
 }
 async function carregaRelatorio() {
   $('#rTexto').value = 'Montando...';
